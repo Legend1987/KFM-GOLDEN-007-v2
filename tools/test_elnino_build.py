@@ -141,6 +141,9 @@ def check_page_staging():
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
             "Payloads launched; HEN confirmation is external",
+            "live-monitor",
+            "golden-handoff-frame",
+            "topnav",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)
         require("load_script('src/native/rop.js')" not in main_js and
@@ -153,6 +156,8 @@ def check_page_staging():
                 "staged page is missing the v3 live monitor label")
         require("KARKEN STATE" in staged_html,
                 "staged page is missing the v3 state panel")
+        require("HEN activation path" in staged_html,
+                "staged page is missing the GOLDEN live monitor")
 
 
 def check_embedded_payload():

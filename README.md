@@ -9,7 +9,7 @@ An offline homescreen installer for PS5 firmware **14.00 - 14.42**, combining:
 
 The ElNino page is embedded inside the installer ELF, cached by the PS5 browser (AppCache), and installed on the homescreen as **GOLDEN**. Launching the app runs the chain from the local cache - **no PC, DNS or web server required after installation**.
 
-After the kernel chain succeeds and elfldr is listening on `127.0.0.1:9021`, the page hands off to the bundled **ps5-unified-autoloader** payload. v3 installs a KARKEN profile that loads `kstuff`, waits 3000 ms, and loads the KARKEN bootstrapper. Payload Manager is not started automatically.
+After the kernel chain succeeds and elfldr is listening on `127.0.0.1:9021`, the page hands off to the bundled **ps5-unified-autoloader** payload. v3.2 keeps the GOLDEN Live Monitor visible during that local handoff and installs a KARKEN profile that loads `kstuff`, waits 3000 ms, and loads the KARKEN bootstrapper. Payload Manager is not started automatically.
 
 ## Download
 
@@ -24,6 +24,8 @@ repository and contains the KARKEN 14.00 profile.
 - **Homescreen app** named **GOLDEN**, with title ID `GLDN00001`.
 - **KARKEN HEN profile**: embeds the 14.00 `kstuff` and bootstrapper payloads and creates `/data/ps5_autoloader/autoload.txt` with the exact legacy order.
 - **No automatic Payload Manager**: because the KARKEN configuration exists, the autoloader loads the two listed payloads instead of falling back to Payload Manager.
+- **Live Monitor and early exit**: the page shows each handoff stage and refuses to restart a protected run after a browser reload. The default handoff uses a hidden local navigation frame so the page does not disappear before the KARKEN sequence begins; `?topnav=1` restores the legacy top-level navigation if a WebKit build needs it.
+- **HEN state model**: the console-side `onionHEN` state is a directory tree (`ready/`, `ipc/`, `pid/`, `boot_session`, `bootstrap.lock`), not a text file. GOLDEN reports the handoff and waits for console-side confirmation instead of inventing a false browser-only HEN status.
 - **v3.1 run safety**: running, handoff and complete states are protected from duplicate launches for the active session; a post-handoff reload shows a clear “do not reload / press PS” guard.
 - **v3 live monitor**: the cached page shows elapsed time and separates exploit, Debug, elfldr handoff and payload-launch states. It does not claim HEN completion without external confirmation.
 - **Atomic payload install**: ELF files and manifests are written through temporary files and renamed into place, avoiding partial payloads after an interrupted install.

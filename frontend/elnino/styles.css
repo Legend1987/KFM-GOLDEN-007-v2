@@ -188,6 +188,24 @@ h2 { margin: 0; color: var(--gold); font-family: inherit; font-size: 1.15rem; fo
 .progress-track span { display: block; height: 100%; width: 4%; background: var(--cyan); transition: width 120ms linear; }
 .progress-stage { margin-top: 0.45rem; color: var(--text); }
 
+.live-monitor { width: 100%; flex: none; padding: 0.8rem 1rem; background: linear-gradient(135deg, #0a1929, #0c2031); border: 1px solid var(--line); border-radius: 4px; }
+.monitor-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.monitor-header h2 { margin-top: 0.2rem; color: var(--text); font-size: 1.05rem; }
+.monitor-kicker { color: var(--cyan); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; }
+.monitor-state { padding: 0.25rem 0.55rem; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; }
+.monitor-state[data-state="running"], .monitor-card[data-state="active"] strong { color: var(--cyan); }
+.monitor-state[data-state="complete"], .monitor-card[data-state="done"] strong { color: #00d2d3; }
+.monitor-state[data-state="blocked"], .monitor-card[data-state="failed"] strong { color: #ff6b6b; }
+.monitor-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.45rem; margin-top: 0.75rem; }
+.monitor-card { min-width: 0; padding: 0.55rem; border: 1px solid #163653; background: #091725; border-radius: 3px; }
+.monitor-card span { display: block; overflow: hidden; color: var(--muted); font-size: 0.68rem; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-card strong { display: block; margin-top: 0.25rem; color: #6f8294; font-size: 0.82rem; }
+.monitor-card small { display: block; margin-top: 0.18rem; overflow: hidden; color: #526779; font-size: 0.68rem; text-overflow: ellipsis; white-space: nowrap; }
+.monitor-card[data-state="active"] { border-color: #28749b; box-shadow: inset 0 0 0 1px rgba(72, 219, 251, 0.08); }
+.monitor-card[data-state="done"] { border-color: #1b6f73; }
+.monitor-card[data-state="failed"] { border-color: #8e3840; }
+.monitor-detail { margin-top: 0.65rem; color: var(--muted); font-size: 0.82rem; }
+
 .empty-state { margin: 0; color: var(--muted); }
 .ellipsis { letter-spacing: 0.1em; }
 .log-entry { display: flex; gap: 1rem; margin: 0 0 0.4rem; overflow-wrap: anywhere; }
@@ -214,6 +232,7 @@ h2 { margin: 0; color: var(--gold); font-family: inherit; font-size: 1.15rem; fo
   .console-header { padding: 0 1.6rem; }
   .log-output { padding: 1.7rem 1.6rem; }
   .console-footer { padding: 0 1.6rem; }
+  .monitor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-height: 500px) {
@@ -223,4 +242,6 @@ h2 { margin: 0; color: var(--gold); font-family: inherit; font-size: 1.15rem; fo
   .console { max-height: none; }
   .console-header { height: 4.4rem; }
   .console-footer { height: 2.6rem; }
+  .live-monitor { padding: 0.6rem 0.8rem; }
+  .monitor-grid { gap: 0.3rem; }
 }

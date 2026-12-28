@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v3.2.0] - 2026-12-28
+
+### Changed
+* Added a persistent in-page GOLDEN Live Monitor showing WebKit, debug,
+  elfldr, kstuff, bootstrapper and HEN handoff states.
+* Replaced the default top-level elfldr navigation with a hidden local
+  navigation frame so the monitor remains visible while the KARKEN payload
+  sequence is handed off. `?topnav=1` remains available as a compatibility
+  fallback.
+* Strengthened the early-exit guard: a reload after handoff is rendered as a
+  protected terminal state and never starts WebKit or KARKEN a second time.
+* Added explicit monitor timing and HEN confirmation messaging. The UI does
+  not claim HEN is active until the console-side payload confirms it.
+* Documented the phase-6 findings: `/system_tmp/onionhen/ready` is a directory
+  with `ipc`, `pid`, `boot_session` and `bootstrap.lock`; readiness must be
+  treated as a state tree rather than a text file.
+
 ## [v1.0.7] - 2026-12-27
 
 ### Changed
