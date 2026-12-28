@@ -6,6 +6,11 @@ payload pair. It does not use the upstream Wobkot/Relapse
 runtime: the ElNino page lives under `frontend/elnino/` and carries its own WebKit
 and kernel implementation plus a bundled `elfldr.elf`.
 
+The v3 runtime is organized as a guarded state machine. It records the current
+attempt in browser session storage, shows lightweight progress after the
+heap-sensitive phase, and never treats an ELF handoff as proof that HEN itself
+completed.
+
 The shared native installer helpers (app installation, browser launch, WebKit
 data clearing, logging, raw DEFLATE) still come from
 `third_party/ps5-webkit-remote-loader/installer/common`; `include/installer_config.h`
@@ -168,9 +173,9 @@ dispatch:
 3. runs `make test`;
 4. builds `Dockerfile.sdk` with Docker Buildx and GitHub Actions layer cache;
 5. runs `make clean all` with `BUILD_TYPE=stable` inside the SDK image;
-6. uploads `installer.elf` as the `golden-v2-karken` artifact;
+6. uploads `installer.elf` as the `golden-v3-karken` artifact;
 7. on `main` (push or manual dispatch only), if `golden-v<version>` does not
-   exist yet, copies the ELF to `golden-v2-karken.elf` and creates
+   exist yet, copies the ELF to `golden-v3-karken.elf` and creates
    the release with `tools/release_notes.py`, which extracts the matching
    `## [v<version>]` section from `CHANGELOG.md`.
 

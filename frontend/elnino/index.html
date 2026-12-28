@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#071522" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>GOLDEN v2 — KARKEN HEN — PS5 14.00</title>
+    <title>GOLDEN v3 — KARKEN HEN — PS5 14.00</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -13,8 +13,8 @@
       <header class="intro">
         <div class="brand-row">
           <div class="brand-copy">
-            <h1>GOLDEN <span class="brand-version">v2</span></h1>
-            <p class="edition-label">KARKEN HEN EDITION</p>
+            <h1>GOLDEN <span class="brand-version">v3</span></h1>
+            <p class="edition-label">KARKEN HEN · LIVE MONITOR</p>
             <p class="fw-detect" id="fw-detect" aria-live="polite" hidden>Detecting firmware…</p>
           </div>
         </div>
@@ -35,6 +35,12 @@
       </section>
 
       <p id="success-banner" class="success-banner" role="status" hidden></p>
+
+      <section id="progress-panel" class="progress-panel" aria-label="KARKEN progress">
+        <div class="progress-title"><span>KARKEN STATE</span><span id="progress-elapsed">0.0s</span></div>
+        <div class="progress-track"><span id="progress-bar"></span></div>
+        <div id="progress-stage" class="progress-stage">Preparing secure launch…</div>
+      </section>
 
       <p id="restart-banner" class="restart-banner" role="alert" hidden>
         Something failed &mdash; please <strong>restart your PS5</strong> and reload this page to try again.

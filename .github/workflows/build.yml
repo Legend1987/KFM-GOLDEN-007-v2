@@ -65,7 +65,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: golden-v2-karken
+          name: golden-v3-karken
           path: installer.elf
           retention-days: 30
 
@@ -81,7 +81,7 @@ jobs:
             echo "Release $TAG already exists; bump WKAL_VERSION to publish a new release."
             exit 0
           fi
-          cp installer.elf golden-v2-karken.elf
+          cp installer.elf golden-v3-karken.elf
           {
             printf 'Offline GOLDEN v2 KARKEN HEN installer for PS5 firmware 14.00-14.42.\n\n'
             python3 tools/release_notes.py "$VERSION"
@@ -89,4 +89,4 @@ jobs:
           gh release create "$TAG" \
             --title "GOLDEN v$VERSION" \
             --notes-file release-notes.md \
-            golden-v2-karken.elf
+            golden-v3-karken.elf

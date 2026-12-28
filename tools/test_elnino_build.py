@@ -136,11 +136,21 @@ def check_page_staging():
             "'src/native/boot.fast.min.js'",
             "params.get('readypoll')",
             "waitForElfldr(5000)",
+            "golden-v3-karken-run",
+            "GOLDEN is already running",
+            "Payloads launched; HEN confirmation is external",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)
         require("load_script('src/native/rop.js')" not in main_js and
                 "load_script('src/userland.js')" not in main_js,
                 "main.js must not load retired native helper modules")
+
+        with open(os.path.join(output, "index.html"), encoding="utf-8") as stream:
+            staged_html = stream.read()
+        require("KARKEN HEN · LIVE MONITOR" in staged_html,
+                "staged page is missing the v3 live monitor label")
+        require("KARKEN STATE" in staged_html,
+                "staged page is missing the v3 state panel")
 
 
 def check_embedded_payload():
@@ -225,6 +235,8 @@ def check_karken_profile():
         "bootstrapper-14.00.elf",
         "!3000",
         "write_karken_profile",
+        "manifest.json",
+        ".tmp",
     ):
         require(expected in installer, "installer is missing KARKEN contract: " + expected)
 

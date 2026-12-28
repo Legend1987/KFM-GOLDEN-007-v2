@@ -51,7 +51,18 @@ static int write_blob_file(const char *path, const unsigned char *data,
         size = destlen;
     }
 
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (size < 4 || source[0] != 0x7f || source[1] != 'E' || source[2] != 'L' || source[3] != 'F') {
+        free(inflated);
+        return -1;
+    }
+
+    char temporary[512];
+    int path_len = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (path_len <= 0 || (size_t)path_len >= sizeof(temporary)) {
+        free(inflated);
+        return -1;
+    }
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     if (fd < 0) {
         free(inflated);
         return -1;
@@ -61,19 +72,37 @@ static int write_blob_file(const char *path, const unsigned char *data,
         ssize_t written = write(fd, source + offset, size - offset);
         if (written <= 0) {
             close(fd);
+            unlink(temporary);
             free(inflated);
             return -1;
         }
         offset += (size_t)written;
     }
     int failed = close(fd) != 0;
+    if (!failed && rename(temporary, path) != 0) failed = 1;
+    if (failed) unlink(temporary);
     free(inflated);
     return failed ? -1 : 0;
 }
 
 static int write_text_file(const char *path, const char *text) {
-    return write_blob_file(path, (const unsigned char *)text, strlen(text),
-                           (unsigned int)strlen(text), 0);
+    /* Text manifests are deliberately handled separately from ELF validation. */
+    char temporary[512];
+    int path_len = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (path_len <= 0 || (size_t)path_len >= sizeof(temporary)) return -1;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return -1;
+    size_t length = strlen(text), offset = 0;
+    while (offset < length) {
+        ssize_t written = write(fd, text + offset, length - offset);
+        if (written <= 0) { close(fd); unlink(temporary); return -1; }
+        offset += (size_t)written;
+    }
+    if (close(fd) != 0 || rename(temporary, path) != 0) {
+        unlink(temporary);
+        return -1;
+    }
+    return 0;
 }
 
 static int write_karken_profile(void) {
@@ -85,6 +114,8 @@ static int write_karken_profile(void) {
         "/data/golden/karken/kstuff-14.00.elf\n"
         "!3000\n"
         "/data/golden/karken/bootstrapper-14.00.elf\n";
+    static const char manifest[] =
+        "{\"profile\":\"KARKEN-14.00\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
 
     if (mkdir(karken_dir, 0755) != 0 && errno != EEXIST) return -1;
     if (mkdir(config_dir, 0755) != 0 && errno != EEXIST) return -1;
@@ -98,6 +129,7 @@ static int write_karken_profile(void) {
                         karken_bootstrapper_compressed) != 0)
         return -1;
     if (write_text_file(config_path, config) != 0) return -1;
+    if (write_text_file("/data/golden/karken/manifest.json", manifest) != 0) return -1;
     installer_log("[KARKEN] Installed profile: kstuff -> 3000ms -> bootstrapper\n");
     return 0;
 }

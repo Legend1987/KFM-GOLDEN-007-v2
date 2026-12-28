@@ -215,3 +215,13 @@ For changelogs of previous releases, see [GitHub Releases](https://github.com/it
 * Payload Manager is not started automatically when the KARKEN configuration
   is present.
 
+## [v3.0.0] - Reliability, state machine and live handoff monitor
+
+* Added a single-attempt state machine to prevent duplicate GOLDEN launches
+  during browser reloads or repeated home-screen clicks.
+* Added a lightweight KARKEN progress monitor with elapsed time and explicit
+  distinction between Debug enabled, payload launched and HEN confirmation.
+* Added one bounded AppCache wake-up retry to the pointer page.
+* Preserved the proven KARKEN order and payload timing; no payload binaries were
+  changed.
+

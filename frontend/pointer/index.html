@@ -22,13 +22,30 @@
     return;
   }
 
-  fetch(base + '__complete__').then(function (r) { return r.text(); }).then(function (marker) {
+  var attempts = 0;
+  function loadMarker() {
+    attempts++;
+    return fetch(base + '__complete__', { cache: 'no-store' }).then(function (r) { return r.text(); });
+  }
+  loadMarker().then(function (marker) {
     if (marker.trim() !== version) throw new Error('Cache incomplete');
     var target = base + 'index.html';
     if (fwArg) target += '?fw=' + encodeURIComponent(fwArg);
     location.replace(target);
   }).catch(function () {
-    document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
+    if (attempts < 2) {
+      document.getElementById('status').textContent = 'Waking GOLDEN cache…';
+      setTimeout(function () {
+        loadMarker().then(function (marker) {
+          if (marker.trim() !== version) throw new Error('Cache incomplete');
+          location.replace(base + 'index.html');
+        }).catch(function () {
+          document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
+        });
+      }, 800);
+    } else {
+      document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
+    }
   });
 })();
 </script>

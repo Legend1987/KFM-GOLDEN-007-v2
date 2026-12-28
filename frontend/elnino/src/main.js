@@ -28,6 +28,63 @@ window.onunhandledrejection = function (event) {
 //#region Loader
 const LOAD_TIMEOUT_MS = 15000;
 
+// v3: one browser session owns one exploit attempt. This protects the
+// kernel/payload chain from duplicate clicks and reloads without persisting a
+// stale lock across a reboot.
+const GOLDEN_RUN_KEY = 'golden-v3-karken-run';
+const GOLDEN_RUN_TTL_MS = 120000;
+const KARKEN_STAGES = {
+  start: ['Preparing secure launch', 4],
+  exploit: ['WebKit exploit running', 22],
+  debug: ['Debug enabled', 45],
+  elfldr: ['elfldr handoff ready', 58],
+  kstuff: ['kstuff launched', 72],
+  bootstrapper: ['AniketosHEN bootstrapper launched', 88],
+  verify: ['Waiting for HEN confirmation', 96],
+  complete: ['Payload handoff complete', 100],
+};
+
+function golden_state_read() {
+  try { return JSON.parse(sessionStorage.getItem(GOLDEN_RUN_KEY) || 'null'); } catch (e) { return null; }
+}
+function golden_state_write(state) {
+  try { sessionStorage.setItem(GOLDEN_RUN_KEY, JSON.stringify(state)); } catch (e) {}
+}
+function golden_run_begin() {
+  const previous = golden_state_read();
+  const now = Date.now();
+  if (previous && previous.status === 'running' && now - previous.started < GOLDEN_RUN_TTL_MS) {
+    return { duplicate: true, state: previous };
+  }
+  const state = { id: `${now}-${Math.floor(Math.random() * 10000)}`, status: 'running', stage: 'start', started: now };
+  golden_state_write(state);
+  return { duplicate: false, state };
+}
+function golden_stage(stage, detail, silent) {
+  const state = golden_state_read() || { started: Date.now() };
+  state.stage = stage;
+  state.detail = detail || '';
+  state.updated = Date.now();
+  golden_state_write(state);
+  const item = KARKEN_STAGES[stage];
+  if (silent) return;
+  try {
+    const bar = document.getElementById('progress-bar');
+    const label = document.getElementById('progress-stage');
+    const elapsed = document.getElementById('progress-elapsed');
+    if (bar && item) bar.style.width = `${item[1]}%`;
+    if (label && item) label.textContent = detail ? `${item[0]} — ${detail}` : item[0];
+    if (elapsed) elapsed.textContent = `${((Date.now() - (state.started || Date.now())) / 1000).toFixed(1)}s`;
+  } catch (e) {}
+}
+function golden_run_finish(status, detail) {
+  const state = golden_state_read() || {};
+  state.status = status;
+  state.detail = detail || '';
+  state.updated = Date.now();
+  golden_state_write(state);
+}
+
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
 const CHAIN_BASE = (function () {
@@ -79,6 +136,14 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  const run = golden_run_begin();
+  if (run.duplicate) {
+    golden_stage(run.state.stage || 'verify', 'A previous attempt is still active');
+    logger.info('GOLDEN is already running. Do not launch it again.');
+    set_status('Already running');
+    return;
+  }
+  golden_stage('start');
   mark_time('load: src/core.js');
   mark_time('main: start');
 
@@ -104,6 +169,8 @@ async function main() {
   }
 
   logger.info(`Detected PS5 firmware ${FW_VERSION} - supported.`);
+  // Do not touch the DOM during the heap-sensitive exploit phase.
+  golden_stage('exploit', null, true);
 
   // Fetch the independent chain scripts in parallel; script.async=false keeps
   // execution in insertion order so dependencies (offsets -> calibration ->
@@ -142,11 +209,13 @@ async function main() {
 
   if (!result.ok) {
     logger.error(`verdict: ${result.verdict}`);
+    golden_run_finish('failed', result.verdict);
     return;
   }
 
   show_success();
   logger.info(`pid = ${result.verdict}`);
+  golden_stage('debug');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
   // payload with a TOP-LEVEL NAVIGATION to elfldr's ?uri endpoint (not XHR: a
@@ -225,6 +294,7 @@ async function main() {
     logger.info('KARKEN sequence: kstuff -> 3000ms -> bootstrapper');
     logger.info(`via elfldr: ${dest}`);
     set_status('Starting KARKEN HEN...');
+    golden_stage('elfldr');
     const go = () => { try { window.location.href = dest; } catch (e) {} };
     // The offline app page is served from AppCache, where polling
     // 127.0.0.1:9021 can fail until its 5 s timeout and delay the handoff.
@@ -239,9 +309,16 @@ async function main() {
       go();
       return;
     }
-    setTimeout(go, delay);
+    setTimeout(() => {
+      golden_stage('kstuff', 'autoloader sequence started');
+      golden_stage('bootstrapper', 'awaiting AniketosHEN result');
+      golden_stage('verify');
+      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
+      go();
+    }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
+    golden_run_finish('failed', (e && e.message) || String(e));
   }
 }
 //#endregion
@@ -274,7 +351,7 @@ function show_success() {
     const el = document.getElementById('success-banner');
     if (el) {
       el.textContent =
-        'Jailbreak complete! GOLDEN is active — your PS5 is yours now.';
+        'Debug enabled. KARKEN payload handoff is starting — HEN confirmation follows.';
       el.hidden = false;
     }
     set_status('Jailbroken');

@@ -1,4 +1,4 @@
-# GOLDEN v2 — KARKEN HEN profile
+# GOLDEN v3 — KARKEN HEN profile
 
 This branch keeps the GOLDEN installer, AppCache and ElNino WebKit/kernel
 chain, then uses the embedded unified autoloader to run the legacy KARKEN
@@ -13,6 +13,11 @@ The installer writes the two user-supplied KARKEN payloads to
 unified autoloader sees that configuration and loads the listed payloads in
 order. Because a configuration exists, its fallback Payload Manager is not
 started.
+
+v3 adds a guarded single-attempt state machine, a lightweight live monitor,
+bounded AppCache retry and atomic payload installation. The monitor
+distinguishes payload handoff from confirmed HEN; the KARKEN binaries remain
+unchanged.
 
 The binary payloads are firmware-specific and this profile is currently
 labelled 14.00. Do not use it on another firmware without replacing both

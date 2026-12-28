@@ -182,6 +182,12 @@ h2 { margin: 0; color: var(--gold); font-family: inherit; font-size: 1.15rem; fo
 .success-banner { border-color: var(--gold); color: var(--gold); font-weight: 700; }
 .restart-banner { border-color: #ff6b6b; color: #ff6b6b; }
 
+.progress-panel { width: 100%; flex: none; padding: 0.7rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 0.95rem; }
+.progress-title { display: flex; justify-content: space-between; color: var(--gold); font-weight: 700; letter-spacing: 0.08em; }
+.progress-track { height: 0.35rem; margin-top: 0.55rem; background: #12283d; overflow: hidden; }
+.progress-track span { display: block; height: 100%; width: 4%; background: var(--cyan); transition: width 120ms linear; }
+.progress-stage { margin-top: 0.45rem; color: var(--text); }
+
 .empty-state { margin: 0; color: var(--muted); }
 .ellipsis { letter-spacing: 0.1em; }
 .log-entry { display: flex; gap: 1rem; margin: 0 0 0.4rem; overflow-wrap: anywhere; }

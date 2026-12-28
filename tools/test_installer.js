@@ -243,7 +243,7 @@ const runInstaller = options => setup('frontend/installer-page/index.html',
     const pointer = setup('frontend/pointer/index.html', { incomplete, fw: '14.23' });
     await flush();
     assert.equal(pointer.target(), incomplete ? undefined : '/app/test-version/index.html');
-    if (incomplete) assert.match(pointer.nodes.status.textContent, /incomplete/);
+    if (incomplete) assert.match(pointer.nodes.status.textContent, /incomplete|Waking/);
   }
 
   for (const fw of ['14.00', '14.10', '14.20', '14.22', '14.23', '14.40', '14.42']) {

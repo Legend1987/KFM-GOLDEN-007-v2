@@ -1,4 +1,4 @@
-# GOLDEN v2 — KARKEN HEN Edition
+# GOLDEN v3 — KARKEN HEN Edition
 
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support%20my%20work-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/eymenhuda)
 
@@ -9,11 +9,11 @@ An offline homescreen installer for PS5 firmware **14.00 - 14.42**, combining:
 
 The ElNino page is embedded inside the installer ELF, cached by the PS5 browser (AppCache), and installed on the homescreen as **GOLDEN**. Launching the app runs the chain from the local cache - **no PC, DNS or web server required after installation**.
 
-After the kernel chain succeeds and elfldr is listening on `127.0.0.1:9021`, the page hands off to the bundled **ps5-unified-autoloader** payload. v2 installs a KARKEN profile that loads `kstuff`, waits 3000 ms, and loads the KARKEN bootstrapper. Payload Manager is not started automatically.
+After the kernel chain succeeds and elfldr is listening on `127.0.0.1:9021`, the page hands off to the bundled **ps5-unified-autoloader** payload. v3 installs a KARKEN profile that loads `kstuff`, waits 3000 ms, and loads the KARKEN bootstrapper. Payload Manager is not started automatically.
 
 ## Download
 
-The v2 release artifact is `golden-v2-karken.elf`. It is built from this
+The v3 release artifact is `golden-v3-karken.elf`. It is built from this
 repository and contains the KARKEN 14.00 profile.
 
 ## Features
@@ -24,6 +24,9 @@ repository and contains the KARKEN 14.00 profile.
 - **Homescreen app** named **GOLDEN**, with title ID `GLDN00001`.
 - **KARKEN HEN profile**: embeds the 14.00 `kstuff` and bootstrapper payloads and creates `/data/ps5_autoloader/autoload.txt` with the exact legacy order.
 - **No automatic Payload Manager**: because the KARKEN configuration exists, the autoloader loads the two listed payloads instead of falling back to Payload Manager.
+- **v3 run safety**: one browser session owns one attempt, preventing duplicate launches during reloads or repeated clicks.
+- **v3 live monitor**: the cached page shows elapsed time and separates exploit, Debug, elfldr handoff and payload-launch states. It does not claim HEN completion without external confirmation.
+- **Atomic payload install**: ELF files and manifests are written through temporary files and renamed into place, avoiding partial payloads after an interrupted install.
 - **Self-contained installer**: exposes the cached page over `127.0.0.1:18183`, serves `/install` and shuts down after installing.
 - **Diagnostics without required parameters**: sensible defaults work out of the box; optional URL switches are listed below.
 - **No Wobkot / Relapse dependency**: only the lean ElNino page files are staged into the installer.
@@ -32,7 +35,7 @@ repository and contains the KARKEN 14.00 profile.
 
 While the console is already jailbroken (Payload Manager / elfldr running):
 
-1. Send `golden-v2-karken.elf` to the PS5 via elfldr or Payload Manager.
+1. Send `golden-v3-karken.elf` to the PS5 via elfldr or Payload Manager.
 2. The browser opens and caches the GOLDEN page; the **GOLDEN** app is added to the homescreen and the installer exits by itself.
 3. Reboot the PS5 once.
 4. Launch **GOLDEN** from the homescreen. The kernel chain runs automatically, then KARKEN loads in the order `kstuff → 3000 ms → bootstrapper`.
@@ -121,7 +124,7 @@ No local Docker is required. Every push to `main`, pull request and manual dispa
 3. runs the local test suites (`make test`, Python 3 + Node.js),
 4. builds the SDK Docker image (with GitHub Actions layer cache) and runs `make clean all` (`BUILD_TYPE=stable`),
 5. uploads `installer.elf` as a build artifact,
-6. on `main`, if the `golden-v<version>` release does not exist yet, publishes `golden-v2-karken.elf` to it with release notes taken from the matching `CHANGELOG.md` section.
+6. on `main`, if the `golden-v<version>` release does not exist yet, publishes `golden-v3-karken.elf` to it with release notes taken from the matching `CHANGELOG.md` section.
 
 Pull requests never publish a release. To publish a new version, bump `WKAL_VERSION`, add a matching `## [v<version>]` section to `CHANGELOG.md` and push to `main`; pushes that do not change the version leave the existing release untouched.
 
