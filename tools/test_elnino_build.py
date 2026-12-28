@@ -141,7 +141,6 @@ def check_page_staging():
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
             "Payloads launched; HEN confirmation is external",
-            "live-monitor",
             "golden-handoff-frame",
             "topnav",
         ):
@@ -156,8 +155,6 @@ def check_page_staging():
                 "staged page is missing the v3 live monitor label")
         require("KARKEN STATE" in staged_html,
                 "staged page is missing the v3 state panel")
-        require("ensure_live_monitor" in main_js and "HEN activation path" in main_js,
-                "main.js is missing the deferred GOLDEN live monitor")
 
 
 def check_embedded_payload():

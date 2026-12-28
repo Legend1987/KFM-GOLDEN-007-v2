@@ -48,68 +48,6 @@ const KARKEN_STAGES = {
   verify: ['Waiting for HEN confirmation', 96],
   complete: ['Payload handoff complete', 100],
 };
-const MONITOR_LABELS = {
-  exploit: 'Running',
-  debug: 'Enabled',
-  elfldr: 'Ready',
-  kstuff: 'Launched',
-  bootstrapper: 'Launched',
-  hen: 'Awaiting confirmation',
-};
-let monitor_timer = null;
-
-function ensure_live_monitor() {
-  if (document.getElementById('live-monitor')) return;
-  const panel = document.createElement('section');
-  panel.id = 'live-monitor';
-  panel.className = 'live-monitor';
-  panel.setAttribute('aria-label', 'GOLDEN live monitor');
-  panel.innerHTML = `
-    <div class="monitor-header">
-      <div><span class="monitor-kicker">GOLDEN / LIVE MONITOR</span><h2>HEN activation path</h2></div>
-      <span id="monitor-state" class="monitor-state" data-state="idle">IDLE</span>
-    </div>
-    <div id="monitor-detail" class="monitor-detail">The monitor remains visible during the payload handoff.</div>`;
-  const progress = document.getElementById('progress-panel');
-  if (progress && progress.parentNode) progress.parentNode.insertBefore(panel, progress.nextSibling);
-}
-
-function monitor_update(stage, state, detail) {
-  try {
-    const root = document.getElementById('live-monitor');
-    if (!root) return;
-    const global = document.getElementById('monitor-state');
-    if (global) {
-      global.textContent = state === 'complete' ? 'COMPLETE' : state === 'blocked' ? 'BLOCKED' : 'RUNNING';
-      global.dataset.state = state;
-    }
-    const card = root.querySelector(`[data-monitor="${stage}"]`);
-    if (card) {
-      card.dataset.state = state;
-      const value = card.querySelector('strong');
-      if (value) value.textContent = state === 'done' ? 'Complete' : state === 'failed' ? 'Failed' : (MONITOR_LABELS[stage] || 'Running');
-    }
-    const note = document.getElementById('monitor-detail');
-    if (note && detail) note.textContent = detail;
-  } catch (ignore_monitor) {}
-}
-
-function monitor_start_clock() {
-  if (monitor_timer) return;
-  monitor_timer = setInterval(() => {
-    try {
-      const state = golden_state_read();
-      const elapsed = document.getElementById('progress-elapsed');
-      if (elapsed && state && state.started) elapsed.textContent = `${((Date.now() - state.started) / 1000).toFixed(1)}s`;
-    } catch (ignore_clock) {}
-  }, 500);
-}
-
-function monitor_stop_clock() {
-  if (monitor_timer) clearInterval(monitor_timer);
-  monitor_timer = null;
-}
-
 function golden_state_read() {
   try { return JSON.parse(sessionStorage.getItem(GOLDEN_RUN_KEY) || 'null'); } catch (e) { return null; }
 }
@@ -140,8 +78,6 @@ function golden_stage(stage, detail, silent) {
   golden_state_write(state);
   const item = KARKEN_STAGES[stage];
   if (silent) return;
-  if (document.getElementById('live-monitor')) monitor_start_clock();
-  monitor_update(stage === 'start' ? 'exploit' : stage, 'active', detail || item && item[0]);
   try {
     const bar = document.getElementById('progress-bar');
     const label = document.getElementById('progress-stage');
@@ -157,13 +93,6 @@ function golden_run_finish(status, detail) {
   state.detail = detail || '';
   state.updated = Date.now();
   golden_state_write(state);
-  if (status === 'failed') {
-    monitor_update(state.stage || 'exploit', 'failed', detail || 'The launch stopped before HEN confirmation.');
-    monitor_update('hen', 'failed', 'HEN was not confirmed.');
-    monitor_stop_clock();
-  } else if (status === 'handoff' || status === 'complete') {
-    monitor_update('hen', 'active', detail || 'Payloads handed off; waiting for console-side HEN state.');
-  }
 }
 
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
@@ -225,7 +154,6 @@ async function main() {
     golden_stage(run.state.stage || 'verify', detail);
     logger.info(`GOLDEN session protected: ${detail}.`);
     show_handoff_guard(detail);
-    monitor_update('hen', 'blocked', detail);
     set_status(run.state.status === 'handoff' || run.state.status === 'complete'
       ? 'HEN handoff complete'
       : 'Already running');
@@ -304,13 +232,12 @@ async function main() {
   show_success();
   logger.info(`pid = ${result.verdict}`);
   golden_stage('debug');
-  monitor_update('debug', 'done', 'Kernel chain returned successfully.');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
   // payload with a local navigation to elfldr's ?uri endpoint (not XHR: a
   // navigation to http://127.0.0.1 is not mixed-content-blocked, and elfldr's
   // sceHttp fetch then downloads + spawns the ELF itself). The default uses a
-  // hidden frame so the monitor remains visible; ?topnav=1 restores the old
+  // hidden frame so the GOLDEN page remains visible; ?topnav=1 restores the old
   // top-level navigation if a WebKit build requires it. The payload looks
   // for ps5_autoloader/autoload.txt on USB or /data. v2 installs this file
   // before the app is created, so the normal path is the KARKEN profile.
@@ -395,10 +322,7 @@ async function main() {
       frame.tabIndex = -1;
       frame.hidden = true;
       frame.onload = () => {
-        monitor_update('elfldr', 'done', 'elfldr accepted the autoloader request; KARKEN is running.');
-        monitor_update('kstuff', 'active', 'Waiting for kstuff to finish.');
       };
-      frame.onerror = () => monitor_update('elfldr', 'failed', 'elfldr navigation failed.');
       document.body.appendChild(frame);
       frame.src = url;
       return frame;
@@ -410,10 +334,9 @@ async function main() {
           window.location.href = dest;
         } else {
           handoff_frame(dest);
-          monitor_update('elfldr', 'active', 'Sending the autoloader through the hidden local handoff frame.');
         }
       } catch (e) {
-        monitor_update('elfldr', 'failed', `handoff error: ${(e && e.message) || e}`);
+        logger.error(`handoff error: ${(e && e.message) || e}`);
       }
     };
     // The offline app page is served from AppCache, where polling
@@ -435,11 +358,6 @@ async function main() {
       golden_stage('verify');
       golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
       go();
-      monitor_update('kstuff', 'active', 'KARKEN kstuff payload is being processed.');
-      setTimeout(() => {
-        monitor_update('kstuff', 'done', 'KARKEN kstuff stage window elapsed.');
-        monitor_update('bootstrapper', 'active', 'AniketosHEN bootstrapper is starting.');
-      }, 3200);
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
@@ -473,7 +391,6 @@ function set_status(text) {
 // twin of the red restart banner) telling the user the jailbreak is done.
 function show_success() {
   try {
-    ensure_live_monitor();
     const el = document.getElementById('success-banner');
     if (el) {
       el.textContent =
@@ -481,7 +398,6 @@ function show_success() {
       el.hidden = false;
     }
     set_status('Jailbroken');
-    monitor_update('exploit', 'done', 'WebKit exploit completed.');
   } catch (ignore) {}
 }
 
@@ -490,7 +406,6 @@ function show_success() {
 // is owned by the console-side payloads.
 function show_handoff_guard(detail) {
   try {
-    ensure_live_monitor();
     const el = document.getElementById('success-banner');
     if (el) {
       el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
@@ -500,7 +415,6 @@ function show_handoff_guard(detail) {
     if (label) label.textContent = 'HEN handoff complete — do not reload';
     const bar = document.getElementById('progress-bar');
     if (bar) bar.style.width = '100%';
-    monitor_update('hen', 'blocked', detail);
   } catch (ignore) {}
 }
 //#endregion
