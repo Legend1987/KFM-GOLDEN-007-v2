@@ -33,6 +33,11 @@ const LOAD_TIMEOUT_MS = 15000;
 // stale lock across a reboot.
 const GOLDEN_RUN_KEY = 'golden-v3-karken-run';
 const GOLDEN_RUN_TTL_MS = 120000;
+// A browser reload can happen after the ELF handoff. Keep the handoff state
+// longer than the exploit window so a WebKit reload cannot start the chain a
+// second time. This is only browser-session state; it is not a claim that HEN
+// is active.
+const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
   exploit: ['WebKit exploit running', 22],
@@ -53,7 +58,13 @@ function golden_state_write(state) {
 function golden_run_begin() {
   const previous = golden_state_read();
   const now = Date.now();
-  if (previous && previous.status === 'running' && now - previous.started < GOLDEN_RUN_TTL_MS) {
+  const age = previous && now - (previous.updated || previous.started || 0);
+  const protected_status = previous &&
+    (previous.status === 'running' || previous.status === 'handoff' || previous.status === 'complete');
+  const protected_ttl = previous && previous.status === 'running'
+    ? GOLDEN_RUN_TTL_MS
+    : GOLDEN_HANDOFF_TTL_MS;
+  if (protected_status && age >= 0 && age < protected_ttl) {
     return { duplicate: true, state: previous };
   }
   const state = { id: `${now}-${Math.floor(Math.random() * 10000)}`, status: 'running', stage: 'start', started: now };
@@ -138,9 +149,15 @@ async function main() {
   logger.init();
   const run = golden_run_begin();
   if (run.duplicate) {
-    golden_stage(run.state.stage || 'verify', 'A previous attempt is still active');
-    logger.info('GOLDEN is already running. Do not launch it again.');
-    set_status('Already running');
+    const detail = run.state.status === 'handoff' || run.state.status === 'complete'
+      ? 'Payload handoff already sent — do not reload'
+      : 'A previous attempt is still active';
+    golden_stage(run.state.stage || 'verify', detail);
+    logger.info(`GOLDEN session protected: ${detail}.`);
+    show_handoff_guard(detail);
+    set_status(run.state.status === 'handoff' || run.state.status === 'complete'
+      ? 'HEN handoff complete'
+      : 'Already running');
     return;
   }
   golden_stage('start');
@@ -355,6 +372,23 @@ function show_success() {
       el.hidden = false;
     }
     set_status('Jailbroken');
+  } catch (ignore) {}
+}
+
+// Displayed on a reload after handoff. The exploit chain must not be restarted
+// from this page: the payload has already been given to elfldr and HEN status
+// is owned by the console-side payloads.
+function show_handoff_guard(detail) {
+  try {
+    const el = document.getElementById('success-banner');
+    if (el) {
+      el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
+      el.hidden = false;
+    }
+    const label = document.getElementById('progress-stage');
+    if (label) label.textContent = 'HEN handoff complete — do not reload';
+    const bar = document.getElementById('progress-bar');
+    if (bar) bar.style.width = '100%';
   } catch (ignore) {}
 }
 //#endregion

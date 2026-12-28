@@ -137,7 +137,9 @@ def check_page_staging():
             "params.get('readypoll')",
             "waitForElfldr(5000)",
             "golden-v3-karken-run",
-            "GOLDEN is already running",
+            "GOLDEN session protected",
+            "Payload handoff already sent",
+            "GOLDEN_HANDOFF_TTL_MS",
             "Payloads launched; HEN confirmation is external",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)

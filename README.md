@@ -24,7 +24,7 @@ repository and contains the KARKEN 14.00 profile.
 - **Homescreen app** named **GOLDEN**, with title ID `GLDN00001`.
 - **KARKEN HEN profile**: embeds the 14.00 `kstuff` and bootstrapper payloads and creates `/data/ps5_autoloader/autoload.txt` with the exact legacy order.
 - **No automatic Payload Manager**: because the KARKEN configuration exists, the autoloader loads the two listed payloads instead of falling back to Payload Manager.
-- **v3 run safety**: one browser session owns one attempt, preventing duplicate launches during reloads or repeated clicks.
+- **v3.1 run safety**: running, handoff and complete states are protected from duplicate launches for the active session; a post-handoff reload shows a clear “do not reload / press PS” guard.
 - **v3 live monitor**: the cached page shows elapsed time and separates exploit, Debug, elfldr handoff and payload-launch states. It does not claim HEN completion without external confirmation.
 - **Atomic payload install**: ELF files and manifests are written through temporary files and renamed into place, avoiding partial payloads after an interrupted install.
 - **Self-contained installer**: exposes the cached page over `127.0.0.1:18183`, serves `/install` and shuts down after installing.

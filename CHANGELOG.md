@@ -215,6 +215,14 @@ For changelogs of previous releases, see [GitHub Releases](https://github.com/it
 * Payload Manager is not started automatically when the KARKEN configuration
   is present.
 
+## [v3.1.0] - Handoff guard and session reliability
+
+* Protects `running`, `handoff` and `complete` states from a WebKit reload.
+* Keeps the post-handoff guard for ten minutes and shows an explicit
+  “do not reload / press PS” message.
+* Preserves the existing KARKEN payload sequence and external HEN confirmation
+  boundary; no exploit-stage code or payload binaries were changed.
+
 ## [v3.0.0] - Reliability, state machine and live handoff monitor
 
 * Added a single-attempt state machine to prevent duplicate GOLDEN launches

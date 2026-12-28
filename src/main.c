@@ -12,7 +12,10 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <microhttpd.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
 #include <signal.h>
+#include <sys/socket.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -136,60 +139,25 @@ static int write_karken_profile(void) {
 
 /* Install the bundled unified autoloader (with a Payload Manager fallback)
  * under /data so the cached GOLDEN page can pass elfldr a local file:/ URI
- * and never needs raw.githubusercontent.com at handoff time. */
+ * and never needs raw.githubusercontent.com at handoff time. The common
+ * writer validates the ELF and uses a temporary file + rename, so a power
+ * loss cannot leave a half-written autoloader at the handoff path. */
 static int write_embedded_autoload(void) {
     static const char dir[] = "/data/golden";
     static const char path[] = "/data/golden/autoload.elf";
-    unsigned char *inflated = NULL;
-    const unsigned char *data = embedded_autoload_data;
-    size_t size = embedded_autoload_orig_size;
 
     if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
         installer_log("[WKALI] Could not create %s: errno=%d\n", dir, errno);
         return -1;
     }
-    if (embedded_autoload_compressed) {
-        inflated = malloc(embedded_autoload_orig_size);
-        if (!inflated) {
-            installer_log("[WKALI] Out of memory inflating autoload payload\n");
-            return -1;
-        }
-        unsigned long destlen = embedded_autoload_orig_size;
-        unsigned long sourcelen = embedded_autoload_size;
-        int err = puff(inflated, &destlen, embedded_autoload_data, &sourcelen);
-        if (err != 0 || destlen != embedded_autoload_orig_size) {
-            installer_log("[WKALI] Embedded autoload inflate failed (%d, %lu/%u)\n",
-                          err, destlen, embedded_autoload_orig_size);
-            free(inflated);
-            return -1;
-        }
-        data = inflated;
-    }
-
-    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        installer_log("[WKALI] Could not open %s: errno=%d\n", path, errno);
-        free(inflated);
+    if (write_blob_file(path, embedded_autoload_data, embedded_autoload_size,
+                        embedded_autoload_orig_size,
+                        embedded_autoload_compressed) != 0) {
+        installer_log("[WKALI] Failed validating/writing %s\n", path);
         return -1;
     }
-    size_t offset = 0;
-    int failed = 0;
-    while (offset < size) {
-        ssize_t written = write(fd, data + offset, size - offset);
-        if (written <= 0) {
-            failed = 1;
-            break;
-        }
-        offset += (size_t)written;
-    }
-    if (close(fd) != 0)
-        failed = 1;
-    free(inflated);
-    if (failed || offset != size) {
-        installer_log("[WKALI] Failed writing %s (%zu/%zu bytes)\n", path, offset, size);
-        return -1;
-    }
-    installer_log("[WKALI] Installed offline autoload payload: %s (%zu bytes)\n", path, size);
+    installer_log("[WKALI] Installed offline autoload payload: %s (%u bytes)\n",
+                  path, embedded_autoload_orig_size);
     return 0;
 }
 
@@ -222,6 +190,14 @@ static pid_t find_pid(const char *name) {
      * are ABI-specific; re-check if the kernel struct ever changes. */
     for (uint8_t *ptr = buf; ptr < (buf + buf_size);) {
         int ki_structsize = *(int *)ptr;
+        /* Never trust a kernel record size blindly. A malformed or truncated
+         * sysctl buffer must not turn this diagnostic scan into an out-of-
+         * bounds read. The name offset used below is 447 bytes. */
+        if (ki_structsize < 448 ||
+            (size_t)ki_structsize > (size_t)((buf + buf_size) - ptr)) {
+            installer_log("[WKALI] Invalid process record size: %d\n", ki_structsize);
+            break;
+        }
         pid_t ki_pid = *(pid_t *)&ptr[72];
         char *ki_tdname = (char *)&ptr[447];
 
@@ -245,6 +221,7 @@ __attribute__((used)) volatile const char wkali_version_sig[] =
 
 int main(void) {
     struct MHD_Daemon *daemon;
+    struct sockaddr_in bind_addr;
     pid_t pid;
 
     syscall(SYS_thr_set_name, -1, WKALI_THREAD_NAME);
@@ -290,11 +267,21 @@ int main(void) {
     signal(SIGHUP, SIG_IGN);
     signal(SIGTERM, SIG_IGN);
 
+    /* Explicitly bind the short-lived installer to loopback. MHD's default
+     * bind behaviour is not the security boundary we want here: /install,
+     * /exit and /clear-webkit-data are intentionally unauthenticated because
+     * the page is local, so they must never be reachable from the LAN. */
+    memset(&bind_addr, 0, sizeof(bind_addr));
+    bind_addr.sin_family = AF_INET;
+    bind_addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    bind_addr.sin_port = htons(WKALI_PORT);
+
     /* Start the MHD daemon using a thread pool to handle concurrent AppCache requests. */
     daemon = MHD_start_daemon(MHD_USE_INTERNAL_POLLING_THREAD | MHD_USE_DEBUG,
                               WKALI_PORT, NULL, NULL, &http_on_request,
                               NULL, 
                               MHD_OPTION_THREAD_POOL_SIZE, (unsigned int)8,
+                              MHD_OPTION_SOCK_ADDR, (struct sockaddr *)&bind_addr,
                               MHD_OPTION_END);
 
     if (NULL == daemon) {
