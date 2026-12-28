@@ -58,6 +58,22 @@ const MONITOR_LABELS = {
 };
 let monitor_timer = null;
 
+function ensure_live_monitor() {
+  if (document.getElementById('live-monitor')) return;
+  const panel = document.createElement('section');
+  panel.id = 'live-monitor';
+  panel.className = 'live-monitor';
+  panel.setAttribute('aria-label', 'GOLDEN live monitor');
+  panel.innerHTML = `
+    <div class="monitor-header">
+      <div><span class="monitor-kicker">GOLDEN / LIVE MONITOR</span><h2>HEN activation path</h2></div>
+      <span id="monitor-state" class="monitor-state" data-state="idle">IDLE</span>
+    </div>
+    <div id="monitor-detail" class="monitor-detail">The monitor remains visible during the payload handoff.</div>`;
+  const progress = document.getElementById('progress-panel');
+  if (progress && progress.parentNode) progress.parentNode.insertBefore(panel, progress.nextSibling);
+}
+
 function monitor_update(stage, state, detail) {
   try {
     const root = document.getElementById('live-monitor');
@@ -124,7 +140,7 @@ function golden_stage(stage, detail, silent) {
   golden_state_write(state);
   const item = KARKEN_STAGES[stage];
   if (silent) return;
-  monitor_start_clock();
+  if (document.getElementById('live-monitor')) monitor_start_clock();
   monitor_update(stage === 'start' ? 'exploit' : stage, 'active', detail || item && item[0]);
   try {
     const bar = document.getElementById('progress-bar');
@@ -457,6 +473,7 @@ function set_status(text) {
 // twin of the red restart banner) telling the user the jailbreak is done.
 function show_success() {
   try {
+    ensure_live_monitor();
     const el = document.getElementById('success-banner');
     if (el) {
       el.textContent =
@@ -473,6 +490,7 @@ function show_success() {
 // is owned by the console-side payloads.
 function show_handoff_guard(detail) {
   try {
+    ensure_live_monitor();
     const el = document.getElementById('success-banner');
     if (el) {
       el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
