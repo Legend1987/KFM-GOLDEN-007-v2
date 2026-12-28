@@ -1,11 +1,11 @@
 {
-    "titleId": "GLDN00001",
+    "titleId": "[[APP_TITLE_ID]]",
     "applicationCategoryType": 65536,
-    "deeplinkUri": "http://127.0.0.1:18183/app/index.html",
+    "deeplinkUri": "http://127.0.0.1:[[APP_PORT]]/app/index.html",
     "localizedParameters": {
         "defaultLanguage": "en-US",
         "en-US": {
-            "titleName": "GOLDEN v[[VERSION_PLACEHOLDER]]"
+            "titleName": "[[APP_BRAND]] v[[VERSION_PLACEHOLDER]]"
         }
     }
 }

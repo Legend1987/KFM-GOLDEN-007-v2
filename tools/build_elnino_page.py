@@ -33,6 +33,8 @@ REQUIRED_FILES = (
     "elfldr.elf",
     "src/main.js",
     "src/core.js",
+    "src/native/arena.js",
+    "src/hen_ready.js",
     "src/native/boot.fast.min.js",
     "src/webkit/arw.js",
     "src/webkit/fontranges-entry.js",
@@ -47,7 +49,6 @@ UNSTAGED_FILES = (
     "src/native/boot.original.js",
     "src/native/rop.js",
     "src/native/call.js",
-    "src/native/arena.js",
     "src/userland.js",
 )
 
@@ -58,6 +59,7 @@ def main():
     parser.add_argument("--title", default=None, help="Page title (unused, kept for Makefile compatibility)")
     parser.add_argument("--version", default=None, help="Full version string")
     parser.add_argument("--build-time", default=None, help="Build time string")
+    parser.add_argument("--brand", default=None, help="Visible app brand")
     args = parser.parse_args()
 
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,6 +76,7 @@ def main():
     version_info = get_version_info()
     version = args.version or version_info["full"]
     build_time = args.build_time or version_info["build_time"]
+    brand = args.brand or os.environ.get("APP_BRAND", "GOLDEN")
 
     if os.path.isdir(output_dir):
         shutil.rmtree(output_dir)
@@ -90,6 +93,7 @@ def main():
     with open(index_path, "r", encoding="utf-8") as f:
         html = f.read()
     html = html.replace("</title>", f" (v{version}, built {build_time})</title>", 1)
+    html = html.replace("[[APP_BRAND]]", brand)
 
     count = 0
     total = 0
@@ -101,9 +105,9 @@ def main():
             count += 1
             total += os.path.getsize(full)
 
-    print(f"Staged GOLDEN autoloader page into {output_dir}")
+    print(f"Staged {brand} autoloader page into {output_dir}")
     print(f"  files: {count} ({total} bytes)")
-    print(f"  title: GOLDEN Autoloader {version}")
+    print(f"  title: {brand} Autoloader {version}")
     return 0
 
 

@@ -103,7 +103,6 @@ def check_page_staging():
             "src/native/boot.fast.js",
             "src/native/rop.js",
             "src/native/call.js",
-            "src/native/arena.js",
             "src/userland.js",
         ):
             require(not os.path.exists(os.path.join(output, retired)),
@@ -140,7 +139,8 @@ def check_page_staging():
             "GOLDEN session protected",
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
-            "Payloads launched; HEN confirmation is external",
+            "HEN confirmation timeout",
+            "HEN ready marker",
             "golden-handoff-frame",
             "topnav",
         ):

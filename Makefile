@@ -8,6 +8,9 @@ CC := $(SDK)/bin/prospero-clang
 STRIP := $(SDK)/bin/prospero-strip
 TARGET := $(SDK)/target
 CFLAGS := -Os -Wall -ffunction-sections -fdata-sections -Iinclude -I$(INSTALLER_COMMON) -I$(TARGET)/include
+ifneq ($(filter DIAMOND,$(APP_BRAND)),)
+CFLAGS += -DDIAMOND_BUILD
+endif
 LDFLAGS := -Wl,--gc-sections
 LIBS := $(TARGET)/lib/libmicrohttpd.a -L$(TARGET)/lib -lpthread \
         -lSceNetCtl -lSceUserService -lSceSystemService -lSceAppInstUtil
@@ -78,7 +81,8 @@ page:
 	$(PYTHON) tools/build_elnino_page.py \
 	    --output-dir build/autoloader \
 	    --title "$(BUILD_TITLE)" \
-	    --version $(BUILD_VERSION)
+	    --version $(BUILD_VERSION) \
+	    --brand "$(if $(APP_BRAND),$(APP_BRAND),GOLDEN)"
 
 registry: version page $(INSTALLER_LOGO)
 	rm -rf $(STAGE)
