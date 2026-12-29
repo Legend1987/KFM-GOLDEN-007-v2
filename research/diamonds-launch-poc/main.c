@@ -1,6 +1,9 @@
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
+
+#include <ps5/kernel.h>
 
 typedef struct app_launch_ctx {
     uint32_t structsize;
@@ -13,21 +16,24 @@ typedef struct app_launch_ctx {
 extern int sceUserServiceInitialize(void *priority);
 extern int sceUserServiceGetForegroundUser(uint32_t *user_id);
 extern void sceUserServiceTerminate(void);
-extern int sceSystemServiceGetAppIdOfRunningBigApp(void);
-extern int sceSystemServiceKillApp(int app_id, int how, int reason,
-                                   int core_dump);
-extern int sceSystemServiceLaunchApp(const char *title_id, char **argv,
-                                     app_launch_ctx_t *ctx);
+typedef struct shellui_uri_param {
+    uint32_t size;
+    uint32_t user_id;
+} shellui_uri_param_t;
+
+extern int sceKernelLoadStartModule(const char *path, size_t args,
+                                    const void *argp, uint32_t flags,
+                                    const void *opt, int *result);
+extern int sceUserServiceGetInitialUser(int *user_id);
 
 /*
- * Safe first-stage proof of concept. It launches the already-installed
- * GOLDEN v3.2 tile only; it does not touch WebKit, kernel state, or HEN.
+ * Safe second-stage proof of concept. It asks ShellUI to play the already-
+ * installed GOLDEN v3.2 tile through the system deep-link service. It does
+ * not touch WebKit, kernel state, or HEN.
  */
 int main(void) {
-    const char *target_title_id = "GLDN00001";
-    uint32_t user_id = 0;
-    char *argv[] = { NULL };
-    app_launch_ctx_t ctx = { 0 };
+    const char *uri = "psgm:play?id=GKDN00001";
+    shellui_uri_param_t param = { 0 };
 
     printf("[diamonds-poc] starting ShellUI app launch test\n");
     int rc = sceUserServiceInitialize(0);
@@ -36,6 +42,7 @@ int main(void) {
         return 1;
     }
 
+    int user_id = 0;
     rc = sceUserServiceGetForegroundUser(&user_id);
     if (rc < 0) {
         printf("[diamonds-poc] foreground user failed: 0x%x\n", rc);
@@ -43,28 +50,43 @@ int main(void) {
         return 2;
     }
 
-    ctx.structsize = sizeof(ctx);
-    ctx.user_id = user_id;
-
-    int running_app = sceSystemServiceGetAppIdOfRunningBigApp();
-    if (running_app > 0) {
-        printf("[diamonds-poc] closing running big app %d\n", running_app);
-        rc = sceSystemServiceKillApp(running_app, -1, 0, 0);
+    if (user_id == 0 || user_id == -1) {
+        rc = sceUserServiceGetInitialUser(&user_id);
         if (rc < 0) {
-            printf("[diamonds-poc] could not close running app: 0x%x\n", rc);
+            printf("[diamonds-poc] initial user failed: 0x%x\n", rc);
             sceUserServiceTerminate();
             return 3;
         }
-        usleep(500000);
     }
 
-    printf("[diamonds-poc] launching %s for user %u\n", target_title_id,
-           user_id);
-    rc = sceSystemServiceLaunchApp(target_title_id, argv, &ctx);
-    printf("[diamonds-poc] launch result: 0x%x\n", rc);
+    int module = sceKernelLoadStartModule(
+        "/system_ex/common_ex/lib/libSceShellUIUtil.sprx", 0, NULL, 0,
+        NULL, NULL);
+    if (module < 0) {
+        printf("[diamonds-poc] ShellUIUtil module failed: 0x%x\n", module);
+        sceUserServiceTerminate();
+        return 4;
+    }
+
+    int (*shellui_init)(void) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceShellUIUtilInitialize");
+    int (*launch_by_uri)(const char *, shellui_uri_param_t *) = (void *)
+        kernel_dynlib_dlsym(-1, (uint32_t)module, "sceShellUIUtilLaunchByUri");
+    if (!shellui_init || !launch_by_uri) {
+        printf("[diamonds-poc] ShellUIUtil symbols unavailable\n");
+        sceUserServiceTerminate();
+        return 5;
+    }
+
+    param.size = sizeof(param);
+    param.user_id = (uint32_t)user_id;
+    rc = shellui_init();
+    printf("[diamonds-poc] ShellUI init: 0x%x\n", rc);
+    rc = launch_by_uri(uri, &param);
+    printf("[diamonds-poc] URI launch %s result: 0x%x\n", uri, rc);
 
     /* Give the service a moment to consume the request before terminating. */
     usleep(250000);
     sceUserServiceTerminate();
-    return rc < 0 ? 4 : 0;
+    return rc < 0 ? 6 : 0;
 }

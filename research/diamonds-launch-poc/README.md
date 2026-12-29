@@ -1,10 +1,10 @@
 # Diamonds Launch PoC
 
-This is the first isolated test for launching the installed GOLDEN homescreen
-tile from a native payload after the runtime is already available.
+This is an isolated test for launching the installed GOLDEN homescreen tile
+from a native payload through the ShellUI deep-link service.
 
 It closes an existing foreground big app, obtains the foreground user, and
-uses `sceSystemServiceLaunchApp` with title ID `GLDN00001`. It deliberately
+uses `sceShellUIUtilLaunchByUri` with `psgm:play?id=GKDN00001`. It deliberately
 does not start WebKit, KARKEN, kstuff, HEN, or modify system files. A
 successful return code only proves that the launch request was accepted; the
 visible tile launch must still be verified on the console.
