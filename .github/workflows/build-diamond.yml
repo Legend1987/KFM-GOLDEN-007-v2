@@ -33,11 +33,12 @@ jobs:
           tags: ps5-diamond-autoloader-sdk:latest
 
       - name: Build DIAMOND installer ELF
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          curl -L --fail -o third_party/ps5-unified-autoloader/pldmgr.elf \
-            "$(curl -sS https://api.github.com/repos/itsPLK/ps5-payload-manager/releases/latest \
-              | python3 -c 'import json,sys; print(next(x["browser_download_url"] for x in json.load(sys.stdin)["assets"] if x["name"].endswith(".elf")))')"
+          gh release download --repo itsPLK/ps5-payload-manager --pattern 'pldmgr_v*.elf' \
+            --output third_party/ps5-unified-autoloader/pldmgr.elf --clobber
           python3 tools/patch_diamond_autoloader.py
           python3 tools/embed_binary.py \
             third_party/ps5-unified-autoloader/pldmgr.elf \
