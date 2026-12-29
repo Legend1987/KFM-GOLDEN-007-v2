@@ -9,9 +9,6 @@
 extern int sceKernelLoadStartModule(const char *path, size_t args,
                                     const void *argp, uint32_t flags,
                                     const void *opt, int *result);
-extern int sceUserServiceInitialize(void *priority);
-extern int sceUserServiceGetForegroundUser(int *user_id);
-extern void sceUserServiceTerminate(void);
 typedef struct notify_request {
     char unused[45];
     char message[3075];
@@ -66,22 +63,29 @@ int main(void) {
         kernel_dynlib_dlsym(-1, (uint32_t)module, "sceLncUtilLaunchApp");
     int (*set_focus)(int, int) = (void *)kernel_dynlib_dlsym(
         -1, (uint32_t)module, "sceLncUtilSetAppFocus");
-    if (!lnc_initialize || !launch_app) {
+    int (*user_initialize)(void *) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceUserServiceInitialize");
+    int (*get_foreground_user)(int *) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceUserServiceGetForegroundUser");
+    void (*user_terminate)(void) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceUserServiceTerminate");
+    if (!lnc_initialize || !launch_app || !user_initialize ||
+        !get_foreground_user || !user_terminate) {
         note("LncUtil symbols unavailable");
         return 5;
     }
 
     int user_priority = 700;
-    int user_rc = sceUserServiceInitialize(&user_priority);
+    int user_rc = user_initialize(&user_priority);
     if (user_rc < 0) {
         note("User service init failed: 0x%x", user_rc);
         return 6;
     }
     int user_id = 0;
-    user_rc = sceUserServiceGetForegroundUser(&user_id);
+    user_rc = get_foreground_user(&user_id);
     if (user_rc < 0) {
         note("Foreground user failed: 0x%x", user_rc);
-        sceUserServiceTerminate();
+        user_terminate();
         return 7;
     }
 
@@ -97,7 +101,7 @@ int main(void) {
     int rc = lnc_initialize();
     note("LncUtil init: 0x%x", rc);
     if (rc < 0) {
-        sceUserServiceTerminate();
+        user_terminate();
         return 8;
     }
 
@@ -111,6 +115,6 @@ int main(void) {
 
     /* Give the service a moment to consume the request before terminating. */
     usleep(1000000);
-    sceUserServiceTerminate();
+    user_terminate();
     return rc < 0 ? 9 : 0;
 }
