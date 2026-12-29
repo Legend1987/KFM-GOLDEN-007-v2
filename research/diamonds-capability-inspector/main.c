@@ -16,18 +16,35 @@ typedef struct notify_request {
     char message[3075];
 } notify_request_t;
 
+static char summary[3075];
+static size_t summary_used;
+
 extern int sceKernelSendNotificationRequest(int device,
                                             notify_request_t *request,
                                             size_t size, int unused);
 
 static void note(const char *fmt, ...) {
-    notify_request_t req = {0};
+    char line[512];
     va_list args;
     va_start(args, fmt);
-    vsnprintf(req.message, sizeof(req.message), fmt, args);
+    vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
-    printf("[diamonds-inspector] %s\n", req.message);
+    size_t line_len = strlen(line);
+    if (summary_used < sizeof(summary) - 1) {
+        size_t room = sizeof(summary) - 1 - summary_used;
+        size_t copy_len = line_len < room ? line_len : room;
+        memcpy(summary + summary_used, line, copy_len);
+        summary_used += copy_len;
+        if (summary_used < sizeof(summary) - 1) summary[summary_used++] = '\n';
+        summary[summary_used] = '\0';
+    }
+    printf("[diamonds-inspector] %s\n", line);
     fflush(stdout);
+}
+
+static void show_summary(void) {
+    notify_request_t req = {0};
+    strncpy(req.message, summary, sizeof(req.message) - 1);
     sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
 }
 
@@ -195,5 +212,6 @@ int main(void) {
         (uint64_t)(end.tv_nsec - start.tv_nsec) / 1000ULL;
     note("audit complete: %llu us", (unsigned long long)elapsed_us);
     send_report(report, report_len < sizeof(report) ? report_len : sizeof(report));
+    show_summary();
     return 0;
 }
