@@ -71,6 +71,41 @@ static void inspect_title_root(void) {
     note("Title root listing: %d item(s)", count);
 }
 
+static void inspect_known_title_files(void) {
+    const struct {
+        const char *label;
+        const char *path;
+    } files[] = {
+        {"root eboot", "/user/app/DMND00001/eboot.bin"},
+        {"root param", "/user/app/DMND00001/param.sfo"},
+        {"sce_sys param", "/user/app/DMND00001/sce_sys/param.sfo"},
+        {"sce_sys icon", "/user/app/DMND00001/sce_sys/icon0.png"},
+        {"sce_sys pic", "/user/app/DMND00001/sce_sys/pic0.png"},
+        {"app eboot", "/user/app/DMND00001/app/eboot.bin"},
+        {"common eboot", "/user/app/DMND00001/common/eboot.bin"},
+        {"module eboot", "/user/app/DMND00001/sce_module/eboot.bin"},
+    };
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++)
+        probe_path(files[i].label, files[i].path);
+}
+
+static void inspect_dir(const char *label, const char *path) {
+    DIR *dir = opendir(path);
+    if (!dir) {
+        note("%s listing: unavailable", label);
+        return;
+    }
+    int count = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL && count < 32) {
+        if (entry->d_name[0] == '.') continue;
+        note("%s item: %s", label, entry->d_name);
+        count++;
+    }
+    closedir(dir);
+    note("%s listing: %d item(s)", label, count);
+}
+
 static size_t append_report(char *out, size_t cap, size_t used,
                             const char *label, const char *path) {
     if (used >= cap) return used;
@@ -151,6 +186,8 @@ int main(void) {
     note("Checking DIAMOND installation paths");
     probe_title_paths();
     inspect_title_root();
+    inspect_known_title_files();
+    inspect_dir("sce_sys", "/user/app/DMND00001/sce_sys");
 
     clock_gettime(CLOCK_MONOTONIC, &end);
     uint64_t elapsed_us =
