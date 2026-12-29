@@ -4,6 +4,9 @@
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
 
 #include <ps5/kernel.h>
 
@@ -32,6 +35,41 @@ static void probe_path(const char *label, const char *path) {
     note("%s: %s", label, present ? "present" : "absent");
 }
 
+static size_t append_report(char *out, size_t cap, size_t used,
+                            const char *label, const char *path) {
+    if (used >= cap) return used;
+    int present = access(path, F_OK) == 0;
+    int n = snprintf(out + used, cap - used, "%s=%s\n", label,
+                     present ? "present" : "absent");
+    return n > 0 ? used + (size_t)n : used;
+}
+
+static void send_report(const char *report, size_t len) {
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        note("report channel: socket failed");
+        return;
+    }
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(9091);
+    addr.sin_addr.s_addr = inet_addr("192.168.130.153");
+    if (connect(sock, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        close(sock);
+        note("report channel: PC listener unavailable");
+        return;
+    }
+    size_t sent_total = 0;
+    while (sent_total < len) {
+        ssize_t sent = send(sock, report + sent_total, len - sent_total, 0);
+        if (sent <= 0) break;
+        sent_total += (size_t)sent;
+    }
+    close(sock);
+    note("report channel: sent %llu/%llu bytes",
+         (unsigned long long)sent_total, (unsigned long long)len);
+}
+
 int main(void) {
     struct timespec start = {0};
     struct timespec end = {0};
@@ -40,23 +78,45 @@ int main(void) {
     note("DIAMOND targeted capability audit");
     note("read-only mode; no module loading or system writes");
 
+    char report[2048] = "DIAMOND targeted capability audit\n";
+    size_t report_len = strlen(report);
+
     /* Launcher/service capabilities: presence only, not execution. */
     probe_path("SystemService", "/system/common/lib/libSceSystemService.sprx");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "SystemService", "/system/common/lib/libSceSystemService.sprx");
     probe_path("SystemServiceEx", "/system_ex/common_ex/lib/libSceSystemService.sprx");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "SystemServiceEx", "/system_ex/common_ex/lib/libSceSystemService.sprx");
     probe_path("ShellUI", "/system/common/lib/libSceShellUI.sprx");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "ShellUI", "/system/common/lib/libSceShellUI.sprx");
     probe_path("UserService", "/system/common/lib/libSceUserService.sprx");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "UserService", "/system/common/lib/libSceUserService.sprx");
 
     /* Existing project state used by a fast, deterministic launcher. */
     probe_path("DIAMOND state", "/data/diamond");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "DIAMOND", "/data/diamond");
     probe_path("GOLDEN state", "/data/golden");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "GOLDEN", "/data/golden");
     probe_path("KARKEN state", "/data/golden/karken");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "KARKEN", "/data/golden/karken");
     probe_path("autoload config", "/data/ps5_autoloader/autoload.txt");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "autoload", "/data/ps5_autoloader/autoload.txt");
     probe_path("elfldr marker", "/data/elfldr");
+    report_len = append_report(report, sizeof(report), report_len,
+                               "elfldr", "/data/elfldr");
 
     clock_gettime(CLOCK_MONOTONIC, &end);
     uint64_t elapsed_us =
         (uint64_t)(end.tv_sec - start.tv_sec) * 1000000ULL +
         (uint64_t)(end.tv_nsec - start.tv_nsec) / 1000ULL;
     note("audit complete: %llu us", (unsigned long long)elapsed_us);
+    send_report(report, report_len < sizeof(report) ? report_len : sizeof(report));
     return 0;
 }
