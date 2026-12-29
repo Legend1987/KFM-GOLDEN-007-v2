@@ -163,7 +163,7 @@ def main(argv=None):
     title_id = {
         "SILVER": "SLVR00001",
         "DIAMOND": "DMND00001",
-        "RAPID": "RPD000001",
+        "RAPID": "RAPD00001",
     }.get(brand.upper(), "GLDN00001")
     port = {"DIAMOND": "18184", "RAPID": "18186"}.get(brand.upper(), "18183")
     param = param.replace(VERSION_PLACEHOLDER, info["title"].encode("utf-8"))
