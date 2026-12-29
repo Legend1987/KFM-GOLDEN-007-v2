@@ -9,6 +9,9 @@
 extern int sceKernelLoadStartModule(const char *path, size_t args,
                                     const void *argp, uint32_t flags,
                                     const void *opt, int *result);
+extern int sceUserServiceInitialize(void *priority);
+extern int sceUserServiceGetForegroundUser(int *user_id);
+extern void sceUserServiceTerminate(void);
 typedef struct notify_request {
     char unused[45];
     char message[3075];
@@ -38,9 +41,8 @@ int main(void) {
 
     note("DIAMOND launch diagnostic starting");
     const char *module_paths[] = {
-        "/system_ex/common_ex/lib/libSceLncUtil.sprx",
-        "/system_ex/common/lib/libSceLncUtil.sprx",
-        "/system/common/lib/libSceLncUtil.sprx",
+        "/system/common/lib/libSceSystemService.sprx",
+        "/system_ex/common_ex/lib/libSceSystemService.sprx",
     };
     int module = -1;
     const char *loaded_path = NULL;
@@ -58,18 +60,57 @@ int main(void) {
     }
     note("LncUtil loaded: %s", loaded_path);
 
-    int (*launch_app)(const char *) = (void *)kernel_dynlib_dlsym(
-        -1, (uint32_t)module, "sceLncUtilLaunchApp");
-    if (!launch_app) {
-        note("LncUtil launch symbol unavailable");
+    int (*lnc_initialize)(void) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceLncUtilInitialize");
+    int (*launch_app)(const char *, const char **, void *) = (void *)
+        kernel_dynlib_dlsym(-1, (uint32_t)module, "sceLncUtilLaunchApp");
+    int (*set_focus)(int, int) = (void *)kernel_dynlib_dlsym(
+        -1, (uint32_t)module, "sceLncUtilSetAppFocus");
+    if (!lnc_initialize || !launch_app) {
+        note("LncUtil symbols unavailable");
         return 5;
     }
 
+    int user_priority = 700;
+    int user_rc = sceUserServiceInitialize(&user_priority);
+    if (user_rc < 0) {
+        note("User service init failed: 0x%x", user_rc);
+        return 6;
+    }
+    int user_id = 0;
+    user_rc = sceUserServiceGetForegroundUser(&user_id);
+    if (user_rc < 0) {
+        note("Foreground user failed: 0x%x", user_rc);
+        sceUserServiceTerminate();
+        return 7;
+    }
+
+    typedef struct lnc_app_param {
+        uint32_t size;
+        uint32_t user_id;
+        uint32_t app_opt;
+        uint64_t crash_report;
+        uint32_t check_flag;
+    } lnc_app_param_t;
+    lnc_app_param_t param = { sizeof(param), (uint32_t)user_id, 0, 0, 0 };
+
+    int rc = lnc_initialize();
+    note("LncUtil init: 0x%x", rc);
+    if (rc < 0) {
+        sceUserServiceTerminate();
+        return 8;
+    }
+
     note("Launching %s via LncUtil", target_title_id);
-    int rc = launch_app(target_title_id);
+    rc = launch_app(target_title_id, NULL, &param);
     note("LncUtil result: 0x%x", rc);
+    if (rc >= 0 && set_focus) {
+        int focus_rc = set_focus(rc, 0);
+        note("LncUtil focus: 0x%x", focus_rc);
+    }
 
     /* Give the service a moment to consume the request before terminating. */
     usleep(1000000);
-    return rc < 0 ? 6 : 0;
+    sceUserServiceTerminate();
+    return rc < 0 ? 9 : 0;
 }
