@@ -38,6 +38,5 @@ int main(void) {
 
     /* Give the service a moment to consume the request before terminating. */
     usleep(250000);
-    sceUserServiceTerminate();
     return rc < 0 ? 6 : 0;
 }
