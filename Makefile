@@ -12,6 +12,8 @@ ifneq ($(filter SILVER,$(APP_BRAND)),)
 CFLAGS += -DSILVER_BUILD
 else ifneq ($(filter DIAMOND,$(APP_BRAND)),)
 CFLAGS += -DDIAMOND_BUILD
+else ifneq ($(filter RAPID,$(APP_BRAND)),)
+CFLAGS += -DRAPID_BUILD
 endif
 LDFLAGS := -Wl,--gc-sections
 LIBS := $(TARGET)/lib/libmicrohttpd.a -L$(TARGET)/lib -lpthread \
@@ -72,7 +74,7 @@ assets/icon.ico:
 $(EMBEDDED_AUTOLOAD_C): payloads/autoload.elf tools/gen_embedded_autoload.py
 	$(PYTHON) tools/gen_embedded_autoload.py
 
-$(EMBEDDED_KARKEN_C): payloads/karken/kstuff-14.00.elf payloads/karken/bootstrapper-14.00.elf tools/gen_embedded_karken.py
+$(EMBEDDED_KARKEN_C): payloads/karken/kstuff-14.00.elf payloads/karken/kstuff-ng-14.00.elf payloads/karken/bootstrapper-14.00.elf tools/gen_embedded_karken.py
 	$(PYTHON) tools/gen_embedded_karken.py
 
 # Offline autoloader page: the self-contained ElNino frontend (PS5 14.00-14.42)

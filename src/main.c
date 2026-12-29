@@ -113,12 +113,21 @@ static int write_karken_profile(void) {
     static const char config_dir[] = "/data/ps5_autoloader";
     static const char config_path[] = "/data/ps5_autoloader/autoload.txt";
     static const char config[] =
+#ifdef RAPID_BUILD
+        "# RAPID v1 KARKEN-14.00 kstuff-ng profile\n"
+        "/data/golden/karken/kstuff-ng-14.00.elf\n"
+        "!3000\n"
+        "/data/golden/karken/bootstrapper-14.00.elf\n";
+    static const char manifest[] =
+        "{\"profile\":\"RAPID-KSTUFF-NG-14.00\",\"kstuff\":\"kstuff-ng\",\"bootstrapper\":\"present\",\"state\":\"installed\"}\n";
+#else
         "# GOLDEN v2 KARKEN profile\n"
         "/data/golden/karken/kstuff-14.00.elf\n"
         "!3000\n"
         "/data/golden/karken/bootstrapper-14.00.elf\n";
     static const char manifest[] =
         "{\"profile\":\"KARKEN-14.00\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
+#endif
 
     if (mkdir(karken_dir, 0755) != 0 && errno != EEXIST) return -1;
     if (mkdir(config_dir, 0755) != 0 && errno != EEXIST) return -1;
@@ -126,6 +135,12 @@ static int write_karken_profile(void) {
                         karken_kstuff_data, karken_kstuff_size,
                         karken_kstuff_orig_size, karken_kstuff_compressed) != 0)
         return -1;
+#ifdef RAPID_BUILD
+    if (write_blob_file("/data/golden/karken/kstuff-ng-14.00.elf",
+                        rapid_kstuff_data, rapid_kstuff_size,
+                        rapid_kstuff_orig_size, rapid_kstuff_compressed) != 0)
+        return -1;
+#endif
     if (write_blob_file("/data/golden/karken/bootstrapper-14.00.elf",
                         karken_bootstrapper_data, karken_bootstrapper_size,
                         karken_bootstrapper_orig_size,

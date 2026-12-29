@@ -13,6 +13,7 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAYLOADS = [
     ("karken_kstuff", "payloads/karken/kstuff-14.00.elf"),
+    ("rapid_kstuff", "payloads/karken/kstuff-ng-14.00.elf"),
     ("karken_bootstrapper", "payloads/karken/bootstrapper-14.00.elf"),
 ]
 HEADER = os.path.join(ROOT, "include", "embedded_karken.h")

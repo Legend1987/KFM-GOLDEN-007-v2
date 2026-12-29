@@ -19,6 +19,10 @@
 #define WKALI_PORT 18184
 #define WKAL_TITLE_ID "DMND00001"
 #define WKALI_THREAD_NAME "dmnd.elf"
+#elif defined(RAPID_BUILD)
+#define WKALI_PORT 18186
+#define WKAL_TITLE_ID "RPD000001"
+#define WKALI_THREAD_NAME "rapid.elf"
 #else
 #define WKALI_PORT 18183
 #define WKAL_TITLE_ID "GLDN00001"

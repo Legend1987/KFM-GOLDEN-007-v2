@@ -129,12 +129,13 @@ def check_page_staging():
             "params.get('noautoload')",
             "params.get('nopld')",
             "params.get('autoloaddelay') || params.get('plddelay')",
-            "Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 500",
+            "Math.max(0, Math.min(60000, Number(delayMatch[1])))",
+            "safeMode ? 500 : 200",
             "params.get('autoload') || defaultUrl",
             "window.location.href = dest",
             "'src/native/boot.fast.min.js'",
             "params.get('readypoll')",
-            "waitForElfldr(5000)",
+            "waitForElfldr(750)",
             "golden-v3-karken-run",
             "GOLDEN session protected",
             "Payload handoff already sent",
@@ -208,7 +209,7 @@ def check_embedded_payload():
 def check_karken_profile():
     """Validate the firmware-specific KARKEN inputs and installer contract."""
     payload_dir = os.path.join(ROOT, "payloads", "karken")
-    names = ("kstuff-14.00.elf", "bootstrapper-14.00.elf")
+    names = ("kstuff-14.00.elf", "kstuff-ng-14.00.elf", "bootstrapper-14.00.elf")
     sizes = {}
     for name in names:
         path = os.path.join(payload_dir, name)
@@ -220,12 +221,15 @@ def check_karken_profile():
 
     require(sizes["kstuff-14.00.elf"] > 1024 * 1024,
             "kstuff payload is unexpectedly small")
+    require(sizes["kstuff-ng-14.00.elf"] > 1024 * 1024,
+            "kstuff-ng payload is unexpectedly small")
     require(sizes["bootstrapper-14.00.elf"] > 16 * 1024 * 1024,
             "bootstrapper payload is unexpectedly small")
 
     generator = read("tools/gen_embedded_karken.py")
     for expected in (
         "payloads/karken/kstuff-14.00.elf",
+        "payloads/karken/kstuff-ng-14.00.elf",
         "payloads/karken/bootstrapper-14.00.elf",
         'HEADER = os.path.join(ROOT, "include", "embedded_karken.h")',
         'SOURCE_C = os.path.join(ROOT, "include", "embedded_karken.c")',
@@ -237,6 +241,7 @@ def check_karken_profile():
         "/data/golden/karken",
         "/data/ps5_autoloader",
         "kstuff-14.00.elf",
+        "kstuff-ng-14.00.elf",
         "bootstrapper-14.00.elf",
         "!3000",
         "write_karken_profile",
@@ -249,6 +254,8 @@ def check_karken_profile():
     require("Starting KARKEN HEN" in page and
             "kstuff -> 3000ms -> bootstrapper" in page,
             "page does not expose the KARKEN startup sequence")
+    require("safeMode" in page and "750ms deadline" in page,
+            "RAPID timing profile is missing safe fallback or bounded poll")
 
 
 def check_release_notes():

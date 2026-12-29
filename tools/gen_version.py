@@ -163,8 +163,9 @@ def main(argv=None):
     title_id = {
         "SILVER": "SLVR00001",
         "DIAMOND": "DMND00001",
+        "RAPID": "RPD000001",
     }.get(brand.upper(), "GLDN00001")
-    port = "18184" if brand.upper() == "DIAMOND" else "18183"
+    port = {"DIAMOND": "18184", "RAPID": "18186"}.get(brand.upper(), "18183")
     param = param.replace(VERSION_PLACEHOLDER, info["title"].encode("utf-8"))
     param = param.replace(APP_BRAND_PLACEHOLDER, brand.encode("utf-8"))
     param = param.replace(APP_TITLE_ID_PLACEHOLDER, title_id.encode("ascii"))
