@@ -4,7 +4,7 @@ include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 
 BIN := diamonds-launch-poc.elf
 CFLAGS += -Os -Wall -Wextra -fno-builtin
-LDADD := -lkernel -lSceSystemService -lSceUserService
+LDADD := -lkernel
 
 all: $(BIN)
 
