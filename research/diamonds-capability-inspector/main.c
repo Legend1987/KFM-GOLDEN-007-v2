@@ -35,6 +35,23 @@ static void probe_path(const char *label, const char *path) {
     note("%s: %s", label, present ? "present" : "absent");
 }
 
+static void probe_title_paths(void) {
+    /* Known metadata/data roots only; no recursive scan is performed. */
+    const struct {
+        const char *label;
+        const char *path;
+    } candidates[] = {
+        {"Title root", "/user/app/DMND00001"},
+        {"Title metadata", "/system_data/priv/appmeta/DMND00001"},
+        {"Title package metadata", "/system_data/priv/appmeta/pkg/DMND00001"},
+        {"Title data", "/data/DMND00001"},
+        {"Diamond data", "/data/diamond"},
+        {"Diamond state", "/data/diamond/state"},
+    };
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++)
+        probe_path(candidates[i].label, candidates[i].path);
+}
+
 static size_t append_report(char *out, size_t cap, size_t used,
                             const char *label, const char *path) {
     if (used >= cap) return used;
@@ -111,6 +128,9 @@ int main(void) {
     probe_path("elfldr marker", "/data/elfldr");
     report_len = append_report(report, sizeof(report), report_len,
                                "elfldr", "/data/elfldr");
+
+    note("Checking DIAMOND installation paths");
+    probe_title_paths();
 
     clock_gettime(CLOCK_MONOTONIC, &end);
     uint64_t elapsed_us =
