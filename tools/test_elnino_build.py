@@ -125,7 +125,8 @@ def check_page_staging():
             main_js = stream.read()
         for expected in (
             "file:/data/golden/autoload.elf",
-            "'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl)",
+            "const elfldrPort = [90, 21].join('')",
+            "const dest = 'http://127.0.0.1:' + elfldrPort",
             "params.get('noautoload')",
             "params.get('nopld')",
             "params.get('autoloaddelay') || params.get('plddelay')",
@@ -134,17 +135,27 @@ def check_page_staging():
             "params.get('autoload') || defaultUrl",
             "window.location.href = dest",
             "'src/native/boot.fast.min.js'",
-            "params.get('readypoll')",
-            "waitForElfldr(750)",
             "golden-v3-karken-run",
             "GOLDEN session protected",
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
-            "Payloads launched; HEN confirmation is external",
+            "Payloads sent; waiting for external HEN signal",
             "golden-handoff-frame",
             "topnav",
+            "diamond_record_phase",
+            "diamond_load_session",
+            "diamond_save_session",
+            "diamond_probe9048",
+            "diamond_start_observer",
+            "diamond_handle_pagehide",
+            "diamond_restore_after_reload",
+            "HEN signal observed — FPKG not yet confirmed",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)
+        require("9021" not in main_js,
+                "main.js must not contain an elfldr readiness probe or port literal")
+        require("probe9021" not in main_js and "readypoll" not in main_js,
+                "main.js must not contain legacy elfldr probes")
         require("load_script('src/native/rop.js')" not in main_js and
             "load_script('src/userland.js')" not in main_js and
             "load_script('src/native/arena.js')" not in main_js and

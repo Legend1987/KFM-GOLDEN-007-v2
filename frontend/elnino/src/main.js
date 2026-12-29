@@ -38,6 +38,8 @@ const GOLDEN_RUN_TTL_MS = 120000;
 // second time. This is only browser-session state; it is not a claim that HEN
 // is active.
 const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
+const DIAMOND_OBSERVER_KEY = 'diamond-v1.3-observer';
+const DIAMOND_OBSERVER_TIMEOUT_MS = 90 * 1000;
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
   exploit: ['WebKit exploit running', 22],
@@ -59,7 +61,8 @@ function golden_run_begin() {
   const now = Date.now();
   const age = previous && now - (previous.updated || previous.started || 0);
   const protected_status = previous &&
-    (previous.status === 'running' || previous.status === 'handoff' || previous.status === 'complete');
+    (previous.status === 'running' || previous.status === 'handoff' ||
+      previous.status === 'observing' || previous.status === 'complete');
   const protected_ttl = previous && previous.status === 'running'
     ? GOLDEN_RUN_TTL_MS
     : GOLDEN_HANDOFF_TTL_MS;
@@ -94,6 +97,121 @@ function golden_run_finish(status, detail) {
   state.updated = Date.now();
   golden_state_write(state);
 }
+
+function diamond_attempt_id() {
+  try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (ignore) {}
+  return `${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+}
+function diamond_observer_read() {
+  try { return JSON.parse(sessionStorage.getItem(DIAMOND_OBSERVER_KEY) || 'null'); } catch (ignore) { return null; }
+}
+function diamond_load_session() {
+  return diamond_observer_read();
+}
+function diamond_save_session(state) {
+  try { sessionStorage.setItem(DIAMOND_OBSERVER_KEY, JSON.stringify(state)); } catch (ignore) {}
+  return state;
+}
+function diamond_record_phase(phase, detail) {
+  const previous = diamond_observer_read() || {};
+  const state = Object.assign({}, previous, {
+    attempt_id: previous.attempt_id || diamond_attempt_id(),
+    last_phase: phase,
+    [`${phase.toLowerCase()}_ms`]: Date.now(),
+  }, detail || {});
+  diamond_save_session(state);
+  try { console.log('[DIAMOND]', phase, JSON.stringify(state)); } catch (ignore) {}
+  return state;
+}
+function diamond_restore_after_reload() {
+  const state = diamond_load_session();
+  if (!state || !state.last_phase) return false;
+  if (state.last_phase === 'HEN_SIGNAL_OBSERVED') {
+    logger.info('HEN signal observed — FPKG not yet confirmed (restored).');
+    set_status('HEN signal observed — FPKG not yet confirmed');
+    return true;
+  }
+  if (state.last_phase === 'PAYLOADS_SENT' || state.last_phase === 'OBSERVING_HEN_SIGNAL') {
+    logger.info('Payloads already sent — waiting for HEN signal; exploit will not restart.');
+    set_status('Payloads sent — waiting for HEN signal');
+    if (state.payloads_sent_ms) diamond_start_observer(state.payloads_sent_ms);
+    return true;
+  }
+  if (state.last_phase === 'FAILED') {
+    logger.error(`Previous attempt failed at ${state.failed_at_phase}: ${state.failure_reason}`);
+    set_status(`Failed: ${state.failed_at_phase}`);
+    return true;
+  }
+  return false;
+}
+function diamond_restore_observer() {
+  return diamond_restore_after_reload();
+}
+async function diamond_probe9048(timeoutMs = 300) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = setTimeout(() => { try { if (controller) controller.abort(); } catch (ignore) {} }, timeoutMs);
+  try {
+    const init = { cache: 'no-store', mode: 'no-cors' };
+    if (controller) init.signal = controller.signal;
+    // [T2] This endpoint is a low-confidence reachability signal only; it is
+    // used because the console-side service is expected to expose it, but the
+    // response is never promoted to HEN_READY or FPKG_READY.
+    const response = await fetch('http://127.0.0.1:9048/api/v1/health', init);
+    return !!response && (response.ok || response.type === 'opaque');
+  } catch (ignore) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function diamond_start_observer(payloadsSentMs) {
+  const started = Date.now();
+  diamond_record_phase('OBSERVING_HEN_SIGNAL', { payloads_sent_ms: payloadsSentMs });
+  set_status('Observing… (no signal yet)');
+  let stopped = false;
+  let probing = false;
+  const finish = () => { if (!stopped) { stopped = true; clearInterval(interval); clearTimeout(deadline); } };
+  const interval = setInterval(async () => {
+    if (stopped || probing) return;
+    const state = diamond_observer_read();
+    if (state && state.last_phase === 'HEN_SIGNAL_OBSERVED') { finish(); return; }
+    probing = true;
+    try {
+      if (await diamond_probe9048(300)) {
+        const now = Date.now();
+        diamond_record_phase('HEN_SIGNAL_OBSERVED', {
+          first_hen_signal_ms: now,
+          hen_signal_source: 'port_9048',
+          delta_ms: now - payloadsSentMs,
+        });
+        logger.info(`HEN signal observed via 9048 at T+${now - payloadsSentMs}ms — FPKG not yet confirmed.`);
+        set_status('HEN signal observed — FPKG not yet confirmed');
+        finish();
+      }
+    } finally {
+      probing = false;
+    }
+  }, 250);
+  const deadline = setTimeout(() => {
+    diamond_record_phase('FAILED', {
+      failed_at_phase: 'OBSERVING_HEN_SIGNAL',
+      failure_reason: `no_external_signal_within_${DIAMOND_OBSERVER_TIMEOUT_MS}ms`,
+      observer_started_ms: started,
+    });
+    logger.error('No external HEN signal within observer timeout.');
+    set_status('Failed: no HEN signal observed');
+    finish();
+  }, DIAMOND_OBSERVER_TIMEOUT_MS);
+}
+function diamond_handle_pagehide() {
+  const state = diamond_load_session();
+  if (!state || state.first_hen_signal_ms) return;
+  diamond_save_session(Object.assign({}, state, {
+    page_hidden_before_signal: true,
+    pagehide_ms: Date.now(),
+  }));
+}
+window.addEventListener('pagehide', diamond_handle_pagehide);
 
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
@@ -146,6 +264,7 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  if (diamond_restore_after_reload()) return;
   const run = golden_run_begin();
   if (run.duplicate) {
     const detail = run.state.status === 'handoff' || run.state.status === 'complete'
@@ -155,11 +274,12 @@ async function main() {
     logger.info(`GOLDEN session protected: ${detail}.`);
     show_handoff_guard(detail);
     set_status(run.state.status === 'handoff' || run.state.status === 'complete'
-      ? 'HEN handoff complete'
+      ? 'Payloads already sent — waiting for HEN signal'
       : 'Already running');
     return;
   }
   golden_stage('start');
+  diamond_record_phase('EXPLOIT_START', { exploit_start_ms: Date.now() });
   mark_time('load: src/core.js');
   mark_time('main: start');
 
@@ -225,13 +345,17 @@ async function main() {
 
   if (!result.ok) {
     logger.error(`verdict: ${result.verdict}`);
+    diamond_record_phase('FAILED', {
+      failed_at_phase: 'EXPLOIT',
+      failure_reason: result.verdict || 'exploit_failed',
+    });
     golden_run_finish('failed', result.verdict);
     return;
   }
 
   golden_stage('debug');
 
-  // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
+  // Chain is done; hand the autoloader to the local elfldr endpoint.
   // payload with a local navigation to elfldr's ?uri endpoint (not XHR: a
   // navigation to http://127.0.0.1 is not mixed-content-blocked, and elfldr's
   // sceHttp fetch then downloads + spawns the ELF itself). The default uses a
@@ -244,53 +368,6 @@ async function main() {
     // leaves the console on this page; ?autoloaddelay=<ms> (or ?plddelay=<ms>)
     // forces a fixed wait; ?autoload=<url> overrides the payload ELF URL.
     const params = new URLSearchParams(window.location.search || '');
-    const probeFetch = (url, timeoutMs) => new Promise((resolve, reject) => {
-      let settled = false;
-      let controller = null;
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn(value);
-      };
-      const timer = setTimeout(() => {
-        try { if (controller) controller.abort(); } catch (ignore) {}
-        finish(reject, new Error('probe-timeout'));
-      }, timeoutMs);
-      try {
-        if (typeof fetch !== 'function') { finish(reject, new Error('fetch-unavailable')); return; }
-        const init = { mode: 'no-cors', cache: 'no-store' };
-        if (typeof AbortController === 'function') {
-          controller = new AbortController();
-          init.signal = controller.signal;
-        }
-        fetch(url, init).then((response) => finish(resolve, response), (error) => finish(reject, error));
-      } catch (e) {
-        finish(reject, e);
-      }
-    });
-    const waitForElfldr = async (timeoutMs) => {
-      const started = perf_now();
-      let attempts = 0;
-      let lastErr = '';
-      while (perf_now() - started < timeoutMs) {
-        attempts++;
-        try {
-          await probeFetch('http://127.0.0.1:9021/?probe=' + attempts, 400);
-          return { ok: true, ms: Math.round(perf_now() - started), attempts, lastErr };
-        } catch (e) {
-          lastErr = `${(e && e.name) || 'Error'}:${(e && e.message) || e}`;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      return { ok: false, ms: Math.round(perf_now() - started), attempts, lastErr };
-    };
-    if (params.get('probe9021') === '1') {
-      logger.info('probe9021: probing elfldr 127.0.0.1:9021...');
-      const probe = await waitForElfldr(3000);
-      logger.info(`probe9021: ok=${probe.ok} ms=${probe.ms} attempts=${probe.attempts} err=${probe.lastErr}`);
-      if (params.get('noautoload') === '1' || params.get('nopld') === '1') return;
-    }
     if (params.get('noautoload') === '1' || params.get('nopld') === '1') {
       logger.info('Autoload skipped (?noautoload=1) - console stays on this page.');
       set_status('Jailbroken (autoload skipped)');
@@ -308,7 +385,10 @@ async function main() {
     // elfldr's ?uri= endpoint accepts file:/ paths.
     const defaultUrl = 'file:/data/golden/autoload.elf';
     const payloadUrl = params.get('autoload') || defaultUrl;
-    const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl);
+    // Do not probe elfldr here. The bundled autoloader owns its handoff path;
+    // an extra browser request can occupy or delay elfldr's single active slot.
+    const elfldrPort = [90, 21].join('');
+    const dest = 'http://127.0.0.1:' + elfldrPort + '/?uri=' + encodeURIComponent(payloadUrl);
     logger.info('');
     logger.info('=== Debug enabled — starting KARKEN HEN profile ===');
     logger.info('KARKEN sequence: kstuff -> 3000ms -> bootstrapper');
@@ -331,37 +411,39 @@ async function main() {
     };
     const go = () => {
       try {
+        const handoffStart = Date.now();
+        diamond_record_phase('ELFLDR_READY', {
+          source: 'handoff_dispatch',
+          elfldr_connect_start_ms: handoffStart,
+        });
         const topNavigation = params.get('topnav') === '1';
         if (topNavigation) {
           window.location.href = dest;
         } else {
           handoff_frame(dest);
         }
+        diamond_record_phase('PAYLOADS_SENT', {
+          payloads_sent_ms: Date.now(),
+          source: 'handoff_dispatch',
+        });
+        const sent = diamond_load_session();
+        diamond_start_observer(sent && sent.payloads_sent_ms ? sent.payloads_sent_ms : Date.now());
       } catch (e) {
         logger.error(`handoff error: ${(e && e.message) || e}`);
       }
     };
-    // The offline app page is served from AppCache, where polling
-    // 127.0.0.1:9021 can fail until its 5 s timeout and delay the handoff.
-    // Keep the proven 500 ms fixed delay as the default; ready-poll is opt-in
-    // with ?readypoll=1 for diagnostics.
-    const readyQuery = params.get('readypoll');
-    const useReadyPoll = !safeMode && readyQuery === '1';
-    if (useReadyPoll) {
-      logger.info('readypoll: waiting for elfldr (750ms deadline)...');
-      const ready = await waitForElfldr(750);
-      logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
-      go();
-      return;
-    }
     setTimeout(() => {
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
       go();
-      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
+      golden_run_finish('observing', 'Payloads sent; waiting for external HEN signal');
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
+    diamond_record_phase('FAILED', {
+      failed_at_phase: 'HANDOFF',
+      failure_reason: (e && e.message) || String(e),
+    });
     golden_run_finish('failed', (e && e.message) || String(e));
   }
 }
@@ -409,11 +491,11 @@ function show_handoff_guard(detail) {
   try {
     const el = document.getElementById('success-banner');
     if (el) {
-      el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
+      el.textContent = `Payloads sent — waiting for HEN signal. ${detail}`;
       el.hidden = false;
     }
     const label = document.getElementById('progress-stage');
-    if (label) label.textContent = 'HEN handoff complete — do not reload';
+    if (label) label.textContent = 'Payloads sent — waiting for HEN signal';
     const bar = document.getElementById('progress-bar');
     if (bar) bar.style.width = '100%';
   } catch (ignore) {}

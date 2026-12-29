@@ -160,8 +160,13 @@ def main(argv=None):
     with open(PARAM_TEMPLATE, "rb") as f:
         param = f.read()
     brand = os.environ.get("APP_BRAND", "GOLDEN").strip() or "GOLDEN"
-    title_id = "DMND00001" if brand.upper() == "DIAMOND" else "GLDN00001"
-    port = "18184" if brand.upper() == "DIAMOND" else "18183"
+    brand_upper = brand.upper()
+    if brand_upper == "DIAMOND SENTINEL":
+        title_id, port = "SNTL00001", "18185"
+    elif brand_upper == "DIAMOND":
+        title_id, port = "DMND00001", "18184"
+    else:
+        title_id, port = "GLDN00001", "18183"
     param = param.replace(VERSION_PLACEHOLDER, info["title"].encode("utf-8"))
     param = param.replace(APP_BRAND_PLACEHOLDER, brand.encode("utf-8"))
     param = param.replace(APP_TITLE_ID_PLACEHOLDER, title_id.encode("ascii"))
