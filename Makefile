@@ -8,7 +8,9 @@ CC := $(SDK)/bin/prospero-clang
 STRIP := $(SDK)/bin/prospero-strip
 TARGET := $(SDK)/target
 CFLAGS := -Os -Wall -ffunction-sections -fdata-sections -Iinclude -I$(INSTALLER_COMMON) -I$(TARGET)/include
-ifneq ($(filter DIAMOND,$(APP_BRAND)),)
+ifneq ($(filter SILVER,$(APP_BRAND)),)
+CFLAGS += -DSILVER_BUILD
+else ifneq ($(filter DIAMOND,$(APP_BRAND)),)
 CFLAGS += -DDIAMOND_BUILD
 endif
 LDFLAGS := -Wl,--gc-sections

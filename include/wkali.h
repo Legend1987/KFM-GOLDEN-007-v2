@@ -11,7 +11,11 @@
 
 /* Network Settings — arbitrary port, chosen to avoid colliding with other
  * homebrew HTTP servers (must match the deeplink in assets/param.json.template) */
-#ifdef DIAMOND_BUILD
+#ifdef SILVER_BUILD
+#define WKALI_PORT 18185
+#define WKAL_TITLE_ID "SLVR00001"
+#define WKALI_THREAD_NAME "slvr.elf"
+#elif defined(DIAMOND_BUILD)
 #define WKALI_PORT 18184
 #define WKAL_TITLE_ID "DMND00001"
 #define WKALI_THREAD_NAME "dmnd.elf"
@@ -21,7 +25,7 @@
 #define WKALI_THREAD_NAME "gldn.elf"
 #endif
 
-/* Title ID of the installed homescreen app ("GOLDEN") */
+/* Title ID of the installed homescreen app (selected by build profile). */
 /* Process identity and title ID are selected above per build profile. */
 
 /* Routes */
