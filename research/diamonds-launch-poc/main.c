@@ -32,7 +32,7 @@ extern int sceUserServiceGetInitialUser(int *user_id);
  * not touch WebKit, kernel state, or HEN.
  */
 int main(void) {
-    const char *uri = "psgm:play?id=GKDN00001";
+    const char *uri = "psgm:play?id=GLDN00001";
     shellui_uri_param_t param = { 0 };
 
     printf("[diamonds-poc] starting ShellUI app launch test\n");
