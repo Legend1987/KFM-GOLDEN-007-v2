@@ -305,6 +305,7 @@ async function main() {
     const defaultUrl = 'file:/data/golden/autoload.elf';
     const payloadUrl = params.get('autoload') || defaultUrl;
     const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl);
+    mark_time('handoff: prepared');
     logger.info('');
     logger.info('=== Debug enabled — starting KARKEN HEN profile ===');
     logger.info('KARKEN sequence: kstuff -> 3000ms -> bootstrapper');
@@ -333,6 +334,7 @@ async function main() {
         } else {
           handoff_frame(dest);
         }
+        mark_time('handoff: dispatched');
       } catch (e) {
         logger.error(`handoff error: ${(e && e.message) || e}`);
       }
@@ -351,6 +353,7 @@ async function main() {
       return;
     }
     setTimeout(() => {
+      mark_time('handoff: delay elapsed');
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
       go();

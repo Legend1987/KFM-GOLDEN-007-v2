@@ -6,6 +6,17 @@
 // process over.
 const NR = { SOCKET: 0x61, CONNECT: 0x62, WRITE: 4, CLOSE: 6, MMAP: 0x1dd, MUNMAP: 0x49 };
 
+function perf_ms() {
+  return Date.now();
+}
+
+async function perf_log(api, label, started) {
+  try {
+    const elapsed = Math.max(0, perf_ms() - started);
+    await api.log(`[time] autoload:${label} +${elapsed} ms`, "info");
+  } catch (_) {}
+}
+
 function failed(value) {
   return (value.low | 0) === -1;
 }
@@ -30,6 +41,7 @@ async function connect(api) {
 }
 
 async function loadElf(api) {
+  const started = perf_ms();
   const elfName = (api && Array.isArray(api.args) && api.args[0]) || "autoload.elf";
   let bytes = api && Array.isArray(api.args) && api.args[1];
   if (!bytes) {
@@ -37,6 +49,7 @@ async function loadElf(api) {
     if (!response.ok) throw new Error("Could not load " + elfName + ".");
     bytes = await response.arrayBuffer();
   }
+  await perf_log(api, "fetch-done", started);
   const view = new DataView(bytes);
   if (bytes.byteLength < 0x1000 || view.getUint32(0, true) !== 0x464c457f)
     throw new Error(elfName + " is not an ELF binary.");
@@ -44,6 +57,7 @@ async function loadElf(api) {
   const mapped = Math.ceil(size / 0x4000) * 0x4000;
   const base = await api.chain.syscall(NR.MMAP, 0, mapped, 3, 0x1002, -1, 0);
   if (failed(base)) throw new Error("Could not map " + elfName + ".");
+  await perf_log(api, "mmap-done", started);
   try {
     if (typeof api.p.writeBytes === "function") {
       // Bulk copy, one TypedArray.set per memory window. Copying a ~3 MB ELF
@@ -58,8 +72,10 @@ async function loadElf(api) {
       for (; i + 4 <= size; i += 4) api.p.write4(base.add32(i), view.getUint32(i, true));
       for (; i < size; i++) api.p.write1(base.add32(i), view.getUint8(i));
     }
+    await perf_log(api, "copy-done", started);
     if ((api.p.read4(base) >>> 0) !== 0x464c457f)
       throw new Error(elfName + " copy failed.");
+    await perf_log(api, "copy-verified", started);
     return { name: elfName, base, size, mapped };
   } catch (error) {
     await api.chain.syscall(NR.MUNMAP, base, mapped);
@@ -68,6 +84,8 @@ async function loadElf(api) {
 }
 
 return async function (api) {
+  const started = perf_ms();
+  await perf_log(api, "start", started);
   const elf = await loadElf(api);
   await api.log("Autoload: staging " + elf.name + " (" + elf.size + " bytes)...", "info");
   let fd = -1;
@@ -79,6 +97,7 @@ return async function (api) {
       await new Promise(resolve => setTimeout(resolve, 200));
     }
     if (fd < 0) throw new Error("The ELF loader did not start on port 9021.");
+    await perf_log(api, "elfldr-connected", started);
     let sent = 0;
     while (sent < elf.size) {
       const want = Math.min(0x10000, elf.size - sent);
@@ -87,6 +106,7 @@ return async function (api) {
       if (count <= 0 || count > want) throw new Error("ELF transfer failed after " + sent + " bytes.");
       sent += count;
     }
+    await perf_log(api, "transfer-done", started);
     await api.log("Autoload: sent " + sent + " bytes of " + elf.name + " to elfldr.", "success");
   } finally {
     try {
