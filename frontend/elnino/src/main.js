@@ -38,7 +38,6 @@ const GOLDEN_RUN_TTL_MS = 120000;
 // second time. This is only browser-session state; it is not a claim that HEN
 // is active.
 const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
-const HEN_CONFIRM_TIMEOUT_MS = 30000;
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
   exploit: ['WebKit exploit running', 22],
@@ -96,29 +95,6 @@ function golden_run_finish(status, detail) {
   golden_state_write(state);
 }
 
-function diamond_hen_ready() {
-  if (typeof diamond_file_exists !== 'function') return false;
-  try {
-    return diamond_file_exists('/system_tmp/onionhen/ready/bootstrap_done') &&
-      diamond_file_exists('/system_tmp/onionhen/boot_session');
-  } catch (e) {
-    return false;
-  }
-}
-
-async function wait_for_hen_ready(timeoutMs) {
-  const started = Date.now();
-  let attempts = 0;
-  while (Date.now() - started < timeoutMs) {
-    attempts++;
-    if (diamond_hen_ready()) {
-      return { ok: true, attempts, elapsed: Date.now() - started };
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  return { ok: false, attempts, elapsed: Date.now() - started };
-}
-
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
 const CHAIN_BASE = (function () {
@@ -169,8 +145,6 @@ function load_script(src) {
 //#region Bootstrap
 async function main() {
   await load_script('src/core.js');
-  await load_script('src/native/arena.js');
-  await load_script('src/hen_ready.js');
   logger.init();
   const run = golden_run_begin();
   if (run.duplicate) {
@@ -255,8 +229,6 @@ async function main() {
     return;
   }
 
-  show_success();
-  logger.info(`pid = ${result.verdict}`);
   golden_stage('debug');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
@@ -378,22 +350,11 @@ async function main() {
       go();
       return;
     }
-    setTimeout(async () => {
+    setTimeout(() => {
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
       go();
-      golden_stage('verify', 'waiting for HEN ready marker');
-      const ready = await wait_for_hen_ready(HEN_CONFIRM_TIMEOUT_MS);
-      if (!ready.ok) {
-        golden_run_finish('failed', `HEN confirmation timeout after ${ready.elapsed}ms`);
-        set_status('HEN confirmation failed');
-        logger.error('DIAMOND: HEN ready marker was not observed; page remains open for diagnosis.');
-        return;
-      }
-      golden_stage('complete', `HEN confirmed after ${ready.elapsed}ms`);
-      golden_run_finish('complete', 'HEN ready marker and boot session confirmed');
-      set_status('HEN Active');
-      show_success('HEN Active — Press PS button');
+      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);

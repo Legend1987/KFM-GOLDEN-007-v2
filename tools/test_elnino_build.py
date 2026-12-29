@@ -139,14 +139,15 @@ def check_page_staging():
             "GOLDEN session protected",
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
-            "HEN confirmation timeout",
-            "HEN ready marker",
+            "Payloads launched; HEN confirmation is external",
             "golden-handoff-frame",
             "topnav",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)
         require("load_script('src/native/rop.js')" not in main_js and
-                "load_script('src/userland.js')" not in main_js,
+            "load_script('src/userland.js')" not in main_js and
+            "load_script('src/native/arena.js')" not in main_js and
+            "load_script('src/hen_ready.js')" not in main_js,
                 "main.js must not load retired native helper modules")
 
         with open(os.path.join(output, "index.html"), encoding="utf-8") as stream:

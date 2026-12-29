@@ -33,8 +33,6 @@ REQUIRED_FILES = (
     "elfldr.elf",
     "src/main.js",
     "src/core.js",
-    "src/native/arena.js",
-    "src/hen_ready.js",
     "src/native/boot.fast.min.js",
     "src/webkit/arw.js",
     "src/webkit/fontranges-entry.js",
@@ -50,6 +48,8 @@ UNSTAGED_FILES = (
     "src/native/rop.js",
     "src/native/call.js",
     "src/userland.js",
+    "src/native/arena.js",
+    "src/hen_ready.js",
 )
 
 
