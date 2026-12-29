@@ -296,9 +296,13 @@ async function main() {
       set_status('Jailbroken (autoload skipped)');
       return;
     }
+    const safeMode = params.get('safe') === '1';
+    const fastMode = params.get('fast') === '1';
     const delayRaw = params.get('autoloaddelay') || params.get('plddelay') || '';
     const delayMatch = /^(\d+)$/.exec(delayRaw);
-    const delay = delayMatch ? Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 500;
+    const delay = delayMatch
+      ? Math.max(0, Math.min(60000, Number(delayMatch[1])))
+      : (fastMode && !safeMode ? 200 : 500);
     // The installer writes the bundled unified autoloader and KARKEN profile
     // to internal storage, so handoff is fully offline.
     // elfldr's ?uri= endpoint accepts file:/ paths.
@@ -342,10 +346,10 @@ async function main() {
     // Keep the proven 500 ms fixed delay as the default; ready-poll is opt-in
     // with ?readypoll=1 for diagnostics.
     const readyQuery = params.get('readypoll');
-    const useReadyPoll = readyQuery === '1';
+    const useReadyPoll = !safeMode && readyQuery === '1';
     if (useReadyPoll) {
-      logger.info('readypoll: waiting for elfldr...');
-      const ready = await waitForElfldr(5000);
+      logger.info('readypoll: waiting for elfldr (750ms deadline)...');
+      const ready = await waitForElfldr(750);
       logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
       go();
       return;

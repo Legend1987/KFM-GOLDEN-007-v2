@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v3.3.0] - 2026-12-29
+
+### Changed
+* DIAMOND v1.1 keeps the stable KARKEN payloads and adds a lightweight RAPID-inspired live monitor profile.
+* Added an optional `?fast=1` 200 ms handoff profile; the default remains the stable 500 ms delay and `?safe=1` is an explicit rollback path.
+* Bounded optional elfldr readiness polling to 750 ms so a blocked probe cannot add a multi-second delay.
+* Added a distinct DIAMOND prism icon for the homescreen build.
+
 ## [v3.2.0] - 2026-12-28
 
 ### Changed

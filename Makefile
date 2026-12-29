@@ -62,10 +62,8 @@ test-native:
 
 icons: $(ICONS) $(INSTALLER_LOGO)
 # Both icons are committed (generated from frontend/elnino/project-logo.png).
-assets/icon0.png:
-	@test -f $@ || (echo "Missing assets/icon0.png (512x512 copy of frontend/elnino/project-logo.png)" && exit 1)
-assets/icon.ico:
-	@test -f $@ || $(PYTHON) tools/gen_icons.py
+assets/icon0.png assets/icon.ico: assets/icon.svg tools/gen_icons.py
+	$(PYTHON) tools/gen_icons.py
 
 $(EMBEDDED_AUTOLOAD_C): payloads/autoload.elf tools/gen_embedded_autoload.py
 	$(PYTHON) tools/gen_embedded_autoload.py
