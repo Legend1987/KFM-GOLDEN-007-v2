@@ -21,10 +21,10 @@ extern int sceSystemServiceLaunchApp(const char *title_id, char **argv,
 
 /*
  * Safe first-stage proof of concept. It launches the already-installed
- * DIAMOND tile only; it does not touch WebKit, kernel state, or HEN.
+ * GOLDEN v3.2 tile only; it does not touch WebKit, kernel state, or HEN.
  */
 int main(void) {
-    const char *target_title_id = "DMND00001";
+    const char *target_title_id = "GLDN00001";
     uint32_t user_id = 0;
     char *argv[] = { NULL };
     app_launch_ctx_t ctx = { 0 };
