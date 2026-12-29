@@ -7,6 +7,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <dirent.h>
 
 #include <ps5/kernel.h>
 
@@ -50,6 +51,24 @@ static void probe_title_paths(void) {
     };
     for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++)
         probe_path(candidates[i].label, candidates[i].path);
+}
+
+static void inspect_title_root(void) {
+    DIR *dir = opendir("/user/app/DMND00001");
+    if (!dir) {
+        note("Title root listing: unavailable");
+        return;
+    }
+    note("Title root listing: begin");
+    struct dirent *entry;
+    int count = 0;
+    while ((entry = readdir(dir)) != NULL && count < 24) {
+        if (entry->d_name[0] == '.') continue;
+        note("Title item: %s", entry->d_name);
+        count++;
+    }
+    closedir(dir);
+    note("Title root listing: %d item(s)", count);
 }
 
 static size_t append_report(char *out, size_t cap, size_t used,
@@ -131,6 +150,7 @@ int main(void) {
 
     note("Checking DIAMOND installation paths");
     probe_title_paths();
+    inspect_title_root();
 
     clock_gettime(CLOCK_MONOTONIC, &end);
     uint64_t elapsed_us =
