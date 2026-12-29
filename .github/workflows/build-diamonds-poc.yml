@@ -36,9 +36,19 @@ jobs:
             ps5-diamonds-poc-sdk:latest make clean all
           sha256sum research/diamonds-launch-poc/diamonds-launch-poc.elf
 
+      - name: Build targeted capability inspector
+        run: |
+          set -euo pipefail
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -v "$PWD/research/diamonds-capability-inspector":/src -w /src \
+            ps5-diamonds-poc-sdk:latest make clean all
+          sha256sum research/diamonds-capability-inspector/diamonds-capability-inspector.elf
+
       - name: Upload PoC artifact
         uses: actions/upload-artifact@v4
         with:
           name: diamonds-launch-poc
-          path: research/diamonds-launch-poc/diamonds-launch-poc.elf
+          path: |
+            research/diamonds-launch-poc/diamonds-launch-poc.elf
+            research/diamonds-capability-inspector/diamonds-capability-inspector.elf
           retention-days: 14
