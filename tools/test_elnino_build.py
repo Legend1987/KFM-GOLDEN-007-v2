@@ -447,6 +447,35 @@ def check_release_notes():
     require(missing.returncode != 0, "release_notes.py must fail for a missing version")
 
 
+def check_userland_hardening_sources():
+    """Verify the reversible userland hardening remains in the source tree."""
+    launcher = read("third_party/ps5-unified-autoloader/src/launcher.c")
+    main = read("third_party/ps5-unified-autoloader/src/main.c")
+    header = read("third_party/ps5-unified-autoloader/include/autoloader.h")
+    for expected in (
+        "SO_SNDTIMEO",
+        "ELFLDR_SEND_IDLE_TIMEOUT_MS",
+        "timing wait_for_elfldr",
+        "timing launch_file",
+        "timing launch_mem",
+    ):
+        require(expected in launcher or expected in header,
+                "userland timeout/timing hardening missing: " + expected)
+    for expected in (
+        "parse_delay_ms",
+        "strtol(text, &end, 10)",
+        "AUTOLOAD_MAX_DELAY_MS",
+        "build_payload_path",
+        "Path rejected: truncation",
+    ):
+        require(expected in main or expected in header,
+                "userland parser hardening missing: " + expected)
+    require("!3000" in read("src/main.c"),
+            "KARKEN !3000 contract was changed")
+    require("bootstrap_done" not in main and "bootstrap_done" not in launcher,
+            "userland hardening must not add marker handling")
+
+
 def main():
     check_supported_list()
     check_page_staging()
@@ -454,6 +483,7 @@ def main():
     check_karken_profile()
     check_autoload_call_order()
     check_release_notes()
+    check_userland_hardening_sources()
     print("ElNino build checks passed: page staging, firmware data, handoff, embedded payload, KARKEN profile and release notes.")
     return 0
 
