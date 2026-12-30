@@ -25,6 +25,63 @@ window.onunhandledrejection = function (event) {
 };
 //#endregion
 
+//#region Lifecycle diagnostics
+// Track page lifecycle events to diagnose PS5 system-level reloads.
+// These fire when the browser navigates away, hides, or unloads the page —
+// none of our JavaScript triggers these, so any event here means the PS5
+// system itself (or autoload.elf) is causing the page transition.
+(function () {
+  var _aurora_phase = 'init';
+  var _aurora_t0 = Date.now();
+
+  window.__aurora_set_phase = function (phase) { _aurora_phase = phase; };
+
+  function _lifecycle_log(event_name, detail) {
+    var elapsed = ((Date.now() - _aurora_t0) / 1000).toFixed(2);
+    var msg = '[lifecycle] ' + event_name + ' at ' + elapsed + 's | phase=' + _aurora_phase;
+    if (detail) msg += ' | ' + detail;
+    try {
+      if (typeof logger !== 'undefined' && logger.info) logger.info(msg);
+    } catch (e) {}
+    try {
+      if (typeof beacon === 'function') {
+        beacon('LIFECYCLE', msg.slice(0, 400));
+        if (typeof flush_beacons === 'function') flush_beacons();
+      }
+    } catch (e) {}
+    try {
+      localStorage.setItem('aurora_last_lifecycle', JSON.stringify({
+        event: event_name, phase: _aurora_phase, elapsed: elapsed,
+        ts: Date.now(), detail: detail || ''
+      }));
+    } catch (e) {}
+  }
+
+  window.addEventListener('pagehide', function (e) {
+    _lifecycle_log('pagehide', 'persisted=' + e.persisted);
+  });
+
+  window.addEventListener('visibilitychange', function () {
+    _lifecycle_log('visibilitychange', 'state=' + document.visibilityState);
+  });
+
+  window.addEventListener('beforeunload', function () {
+    _lifecycle_log('beforeunload', '');
+  });
+
+  window.addEventListener('pageshow', function (e) {
+    _lifecycle_log('pageshow', 'persisted=' + e.persisted);
+    // Check if this is a bfcache restore after a system reload
+    var prev = null;
+    try { prev = JSON.parse(localStorage.getItem('aurora_last_lifecycle') || 'null'); } catch (e) {}
+    if (prev && prev.event === 'pagehide') {
+      _lifecycle_log('restore_after_hide', 'prev_phase=' + prev.phase + ' gap=' +
+        ((Date.now() - prev.ts) / 1000).toFixed(1) + 's');
+    }
+  });
+})();
+//#endregion
+
 //#region Loader
 const LOAD_TIMEOUT_MS = 15000;
 
@@ -160,6 +217,7 @@ async function main() {
     return;
   }
   golden_stage('start');
+  if (typeof __aurora_set_phase === 'function') __aurora_set_phase('bootstrap');
   mark_time('load: src/core.js');
   mark_time('main: start');
 
@@ -186,6 +244,7 @@ async function main() {
 
   logger.info(`Detected PS5 firmware ${FW_VERSION} - supported.`);
   // Do not touch the DOM during the heap-sensitive exploit phase.
+  if (typeof __aurora_set_phase === 'function') __aurora_set_phase('exploit');
   golden_stage('exploit', null, true);
 
   // Fetch the independent chain scripts in parallel; script.async=false keeps
@@ -231,6 +290,7 @@ async function main() {
 
   show_success();
   mark_time('main: exploit done');
+  if (typeof __aurora_set_phase === 'function') __aurora_set_phase('handoff');
   golden_stage('debug');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
@@ -416,44 +476,19 @@ function show_success() {
   } catch (ignore) {}
 }
 
-// Poll for HEN readiness after handoff using the kernel-level file check from
-// hen_ready.js. Checks /system_tmp/onionhen/ready/bootstrap_done every 500ms
-// for up to 30 seconds. This is the DIAMOND v1.2 reliable HEN_READY signal.
+// HEN/FPKG readiness after handoff.
+// hen_ready.js is NOT staged in the final artifact (build_elnino_page.py
+// lists it in UNSTAGED_FILES), so diamond_file_exists() is never defined
+// at runtime. No verified HTTP endpoint or schema exists for HEN/FPKG
+// status either. Instead of guessing, we log the gap honestly and leave
+// the status at "waiting for verified signal".
 function diamond_poll_hen_ready() {
-  if (typeof diamond_file_exists !== 'function') {
-    logger.info('hen_ready: diamond_file_exists not available, skipping poll');
-    return;
-  }
-  golden_stage('verify', 'Polling for HEN readiness');
-  logger.info('hen_ready: polling /system_tmp/onionhen/ready/bootstrap_done (30s deadline)');
-  const started = Date.now();
-  const deadline = 30000;
-  const interval = 500;
-  const poll = () => {
-    const elapsed = Date.now() - started;
-    if (elapsed > deadline) {
-      mark_time('hen_ready: timeout');
-      logger.info(`hen_ready: timeout after ${Math.round(elapsed)}ms — HEN status unknown`);
-      golden_stage('complete', 'HEN poll timed out — check PS button');
-      golden_run_finish('complete', 'HEN poll timed out');
-      set_status('Payload complete (HEN unconfirmed)');
-      return;
-    }
-    try {
-      if (diamond_file_exists('/system_tmp/onionhen/ready/bootstrap_done')) {
-        mark_time('hen_ready: confirmed');
-        logger.info(`hen_ready: HEN READY confirmed at ${Math.round(elapsed)}ms`);
-        golden_stage('complete', 'AniketosHEN active');
-        golden_run_finish('complete', 'HEN confirmed via bootstrap_done');
-        set_status('HEN Active');
-        return;
-      }
-    } catch (e) {
-      logger.error(`hen_ready: poll error: ${(e && e.message) || e}`);
-    }
-    setTimeout(poll, interval);
-  };
-  setTimeout(poll, interval);
+  if (typeof __aurora_set_phase === 'function') __aurora_set_phase('verify');
+  logger.info('hen_ready: diamond_file_exists not available (hen_ready.js is not staged in artifact)');
+  logger.info('hen_ready: no verified HEN/FPKG readiness endpoint — status is external');
+  golden_stage('complete', 'Payloads sent — waiting for verified HEN signal');
+  golden_run_finish('handoff', 'Payloads sent; HEN/FPKG confirmation is external (press PS button)');
+  set_status('Payloads sent — press PS button');
 }
 
 // Displayed on a reload after handoff. The exploit chain must not be restarted
