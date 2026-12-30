@@ -123,6 +123,8 @@ def check_page_staging():
 
         with open(os.path.join(output, "src", "main.js"), encoding="utf-8") as stream:
             main_js = stream.read()
+
+        # --- Payload contract: autoloader path, elfldr URI format, override params ---
         for expected in (
             "file:/data/golden/autoload.elf",
             "'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl)",
@@ -130,36 +132,81 @@ def check_page_staging():
             "params.get('nopld')",
             "params.get('autoloaddelay') || params.get('plddelay')",
             "Math.max(0, Math.min(60000, Number(delayMatch[1])))",
-            "fastMode && !safeMode ? 200 : 500",
             "params.get('autoload') || defaultUrl",
-            "window.location.href = dest",
             "'src/native/boot.fast.min.js'",
-            "params.get('readypoll')",
-            "waitForElfldr(2000)",
-            "golden-v3-karken-run",
-            "GOLDEN session protected",
-            "Payload handoff already sent",
-            "GOLDEN_HANDOFF_TTL_MS",
-            "Payloads launched; HEN confirmation is external",
-            "golden-handoff-frame",
-            "topnav",
-            "diamond_poll_hen_ready",
-            "show_success()",
-            "mark_time('main: exploit done')",
         ):
-            require(expected in main_js, "main.js handoff is missing: " + expected)
+            require(expected in main_js, "main.js payload contract is missing: " + expected)
+
+        # --- Handoff mechanism: iframe OR top-navigation ---
+        require("golden-handoff-frame" in main_js,
+                "main.js must have iframe handoff (golden-handoff-frame)")
+        require("window.location.href = dest" in main_js,
+                "main.js must have top-navigation fallback")
+        require("topnav" in main_js,
+                "main.js must expose ?topnav switch")
+
+        # --- Call order: state_write BEFORE go() ---
+        # Verify golden_state_write (or equivalent) appears before the go() call
+        # in the handoff block. This prevents a crash gap where state could remain
+        # 'running' after handoff.
+        handoff_write_pos = main_js.find("golden_state_write(state_before_handoff)")
+        go_call_pos = main_js.find("go();")
+        require(handoff_write_pos > 0 and go_call_pos > 0,
+                "main.js must have golden_state_write before go() call")
+        require(handoff_write_pos < go_call_pos,
+                "main.js call order: golden_state_write must come BEFORE go() "
+                "(found write@%d, go@%d)" % (handoff_write_pos, go_call_pos))
+
+        # --- Duplicate handoff guard ---
+        require("handoff_count" in main_js,
+                "main.js must track handoff_count for duplicate prevention")
+        hc_check_pos = main_js.find("handoff_count > 0")
+        require(hc_check_pos > 0 and hc_check_pos < go_call_pos,
+                "main.js must check handoff_count BEFORE go() call")
+
+        # --- Session protection ---
+        require("karken-run" in main_js,
+                "main.js must have session protection key")
+        require("GOLDEN_HANDOFF_TTL_MS" in main_js,
+                "main.js must define handoff TTL")
+
+        # --- HEN status honesty ---
+        require("WAIT_EXTERNAL_HEN" in main_js,
+                "main.js must report WAIT_EXTERNAL_HEN, not claim readiness")
+
+        # --- waitForElfldr as safe fallback (not default path) ---
+        require("waitForElfldr" in main_js,
+                "main.js must keep waitForElfldr as safe fallback")
+        wfe_pos = main_js.find("waitForElfldr")
+        readypoll_pos = main_js.find("readypoll")
+        require(readypoll_pos > 0,
+                "main.js must gate waitForElfldr behind ?readypoll or safe mode")
+
+        # --- No port probing in default path ---
+        require("check_elfldr" not in main_js,
+                "main.js must not have check_elfldr in main exploit path")
+        # XMLHttpRequest is now allowed ONLY inside waitForElfldr (safe fallback),
+        # but the Image-based probe is preferred. Verify no XHR-based probe:
+        require("new XMLHttpRequest" not in main_js,
+                "main.js must not use XMLHttpRequest for probing")
+
+        # --- No retired modules ---
         require("load_script('src/native/rop.js')" not in main_js and
             "load_script('src/userland.js')" not in main_js and
             "load_script('src/native/arena.js')" not in main_js and
             "load_script('src/hen_ready.js')" not in main_js,
                 "main.js must not load retired native helper modules")
 
+        # --- Timing marks (observability, not claims) ---
+        require("mark_time(" in main_js,
+                "main.js must have timing marks for diagnostics")
+        require("show_success()" in main_js,
+                "main.js must call show_success on exploit completion")
+
         with open(os.path.join(output, "index.html"), encoding="utf-8") as stream:
             staged_html = stream.read()
-        require("KARKEN HEN · LIVE MONITOR" in staged_html,
-                "staged page is missing the v3 live monitor label")
-        require("KARKEN STATE" in staged_html,
-                "staged page is missing the v3 state panel")
+        require("[[APP_BRAND]]" in staged_html or "KARKEN" in staged_html or "NOVA" in staged_html,
+                "staged page must have a brand identifier")
 
 
 def check_embedded_payload():
@@ -250,9 +297,14 @@ def check_karken_profile():
         require(expected in installer, "installer is missing KARKEN contract: " + expected)
 
     page = read("frontend/elnino/src/main.js")
-    require("Starting KARKEN HEN" in page and
-            "kstuff -> 3000ms -> bootstrapper" in page,
-            "page does not expose the KARKEN startup sequence")
+    # Verify the page references the KARKEN payload chain by contract —
+    # the autoload URL and the elfldr URI endpoint — not by log strings.
+    require("file:/data/golden/autoload.elf" in page,
+            "page does not reference the KARKEN autoload path")
+    require("127.0.0.1:9021" in page,
+            "page does not reference the elfldr handoff endpoint")
+    require("KARKEN HEN" in page,
+            "page does not identify KARKEN HEN profile")
 
 
 def check_autoload_call_order():

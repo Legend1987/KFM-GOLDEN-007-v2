@@ -352,10 +352,47 @@ async function main() {
     var dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl);
 
     logger.info('');
-    logger.info('=== KARKEN HEN — ' + (safeMode ? 'SAFE' : 'FAST') + ' profile ===');
-    logger.info('delay: ' + delay + 'ms');
-    logger.info('via elfldr: ' + dest);
+    logger.info('=== KARKEN HEN — ' + (safeMode ? 'SAFE' : 'FAST') + ' ===');
+    logger.info('delay=' + delay + 'ms url=' + dest);
     mark_time('handoff: start');
+
+    // waitForElfldr: safe fallback — opt-in via ?readypoll=1 or implicit in ?safe=1.
+    // Does NOT prove HEN_READY. Only confirms elfldr TCP socket is listening.
+    // Removed from default (fast) path per review: "لا probe افتراضي إلى 9021".
+    var waitForElfldr = function (timeoutMs) {
+      var started = perf_now();
+      var attempts = 0;
+      var lastErr = '';
+      var check = function (resolve) {
+        if (perf_now() - started >= timeoutMs) {
+          resolve({ ok: false, ms: Math.round(perf_now() - started), attempts: attempts, lastErr: lastErr });
+          return;
+        }
+        attempts++;
+        var img = new Image();
+        var done = false;
+        var timer = setTimeout(function () {
+          if (done) return; done = true;
+          lastErr = 'timeout';
+          setTimeout(function () { check(resolve); }, 50);
+        }, 400);
+        img.onload = img.onerror = function () {
+          if (done) return; done = true;
+          clearTimeout(timer);
+          resolve({ ok: true, ms: Math.round(perf_now() - started), attempts: attempts, lastErr: lastErr });
+        };
+        img.src = 'http://127.0.0.1:9021/?probe=' + attempts + '&t=' + Date.now();
+      };
+      return new Promise(function (resolve) { check(resolve); });
+    };
+
+    var useReadyPoll = params.get('readypoll') === '1' || (safeMode && params.get('readypoll') !== '0');
+    if (useReadyPoll) {
+      logger.info('readypoll: waiting for elfldr (safe fallback)...');
+      var ready = await waitForElfldr(2000);
+      logger.info('readypoll: ok=' + ready.ok + ' ms=' + ready.ms + ' attempts=' + ready.attempts);
+      mark_time('readypoll: ' + (ready.ok ? 'found' : 'timeout'));
+    }
 
     var handoff_frame = function (url) {
       var existing = document.getElementById('golden-handoff-frame');

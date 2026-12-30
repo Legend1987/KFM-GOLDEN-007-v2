@@ -24,7 +24,8 @@ def main():
     if not match or not match.group(1).strip():
         print("Error: no CHANGELOG.md section for version " + version, file=sys.stderr)
         return 1
-    sys.stdout.write(match.group(1).strip() + "\n")
+    out = match.group(1).strip() + "\n"
+    sys.stdout.buffer.write(out.encode("utf-8"))
     return 0
 
 

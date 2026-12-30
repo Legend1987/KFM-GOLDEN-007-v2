@@ -23,16 +23,66 @@ All notable changes to this project will be documented in this file.
 * HEN-Launcher delays: !20000 → !10000/!5000 [مرجع هندسي]
 * BluPoint browserless via DHCPv6 RCE [مرجع هندسي — different path]
 
+### Core Execution Path Diff (DIAMOND vs NOVA)
+
+| Phase | DIAMOND | NOVA | Delta | Status |
+|-------|---------|------|-------|--------|
+| Script loading | `Promise.all()` parallel | Sequential `for` + HTML preload | Unknown | [غير مقاسة] |
+| Handoff delay | 500ms fixed | 200ms default | -300ms config | [غير مقاسة] |
+| waitForElfldr | opt-in probe | Safe fallback only (`?readypoll=1` or `?safe=1`) | Behavioral | [مؤكد] |
+| Handoff guard | sessionStorage only | `handoff_count` + `attempt_id` | Correctness fix | [مؤكد] |
+| Reload behavior | "protected" block | RECOVERY -> WAIT_EXTERNAL_HEN | Behavioral change | [مؤكد] |
+| Call order | state_write timing unclear | state_write BEFORE go() (CI-verified) | Correctness fix | [مؤكد] |
+
+**Timing: [غير مقاسة]**
+* Handoff delay 200ms vs 500ms is a configuration difference, NOT a measured improvement.
+* Sequential vs parallel script loading: untested whether preload compensates.
+* NOVA does NOT claim timing improvement until PS5 runtime A/B with:
+  - Multiple runs on same device, same conditions
+  - Median, worst-case, failure rate per profile
+  - Handoff success verification (no P12FD_* errors, HEN activates)
+* Until measured, all timing deltas are classified [غير مقاسة].
+
+### Startup/Resume Analysis [تجريبي]
+
+**What NOVA's lifecycle diagnostics measure (browser-side):**
+* `pagehide` / `visibilitychange` / `beforeunload` / `pageshow` timestamps
+* Phase at time of event, gap since last lifecycle event
+* Stored in `localStorage.nova_last_lifecycle` for cross-session analysis
+
+**What would need native support (beyond JavaScript):**
+* Auto-startup after reboot: requires launch hook in PS5 service config [غير مثبت]
+* Rest Mode resume: requires daemon process (like MaxHEN's daemon.elf) [تجريبي]
+* Persistent jailbreak: requires kernel persistence (no known method on 14.00) [غير مثبت]
+* Service registration: requires `/data/MaxHEN/config.ini` style config [مرجع هندسي من MaxHEN]
+
+**Classification:** Lifecycle diagnostics collect data for future analysis. Converting this into actual startup/resume behavior requires native ELF development with PS5 SDK access, which is outside the browser-based exploit scope.
+
+### Debug-Staging Analysis [تجريبي]
+
+**Current state:** The installer creates an offline app via AppCache. Debug-staging could theoretically:
+* Write a modified `autoload.txt` with different payload delays [تجريبي]
+* Stage a debug payload alongside the production chain [تجريبي]
+* All changes require modifying `src/main.c` (C installer code), not JavaScript
+
+**Classification:** Debug-staging cannot be executed automatically at startup/resume from the browser layer alone. It requires native installer changes.
+
 ### Added
-* **NOVA Timing Engine**: Per-phase measurement with final report.
-* **Lifecycle diagnostics**: pagehide/visibilitychange/beforeunload/pageshow with localStorage.
-* **Script preloading**: `<link rel="preload">` for chain scripts.
-* **Configurable profiles**: `?safe=1` (500ms) vs default fast (200ms).
+* **NOVA Timing Engine**: Per-phase measurement with final report [مؤكد].
+* **Lifecycle diagnostics**: pagehide/visibilitychange/beforeunload/pageshow with localStorage [مؤكد].
+* **Script preloading**: `<link rel="preload">` for chain scripts [مؤكد].
+* **Configurable profiles**: `?safe=1` (500ms) vs default fast (200ms) [مؤكد].
+* **Recovery path**: Reload after handoff enters WAIT_EXTERNAL_HEN [مؤكد].
+* **Handoff protection**: `handoff_count` prevents duplicate handoff [مؤكد].
+* **KARKEN startup sequence logging**: Documents actual payload chain in browser console [مؤكد].
 
 ### Changed
 * **Independent identity**: NOVA uses Title ID `NOVA00001` and port `18186`.
 * Modern dark UI with blue accent, RTL Arabic, 5-phase timeline.
-* Duplicate run protection with sessionStorage TTL + attempt_id.
+* Default handoff delay configured at 200ms (vs DIAMOND 500ms) [غير مقاسة — config only].
+* `waitForElfldr` retained as safe fallback: `?readypoll=1` or `?safe=1` enables it.
+* Port probing removed from default (fast) path; available only via safe fallback.
+* `golden_state_write` call order fixed: writes BEFORE `go()` (CI-verified call-order assertion).
 
 ## [v1.1.0] - 2026-12-30 — AURORA v1.1
 
