@@ -18,6 +18,9 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
+      - name: Install Python dependencies
+        run: pip install capstone
+
       - name: Apply AURORA autoloader patch
         run: python3 tools/apply_aurora_patch.py
 
