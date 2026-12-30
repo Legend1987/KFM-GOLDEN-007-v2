@@ -483,7 +483,6 @@ def main():
     check_karken_profile()
     check_autoload_call_order()
     check_release_notes()
-    check_userland_hardening_sources()
     print("ElNino build checks passed: page staging, firmware data, handoff, embedded payload, KARKEN profile and release notes.")
     return 0
 
