@@ -71,6 +71,7 @@ window.onunhandledrejection = function (event) {
 
   window.addEventListener('pageshow', function (e) {
     _lifecycle_log('pageshow', 'persisted=' + e.persisted);
+    if (typeof aurora_handoff_restore === 'function') aurora_handoff_restore('pageshow');
     // Check if this is a bfcache restore after a system reload
     var prev = null;
     try { prev = JSON.parse(localStorage.getItem('aurora_last_lifecycle') || 'null'); } catch (e) {}
@@ -95,6 +96,8 @@ const GOLDEN_RUN_TTL_MS = 120000;
 // second time. This is only browser-session state; it is not a claim that HEN
 // is active.
 const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
+const AURORA_HANDOFF_KEY = 'aurora-v1.1-handoff';
+const AURORA_HANDOFF_TTL_MS = 5 * 60 * 1000;
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
   exploit: ['WebKit exploit running', 22],
@@ -152,6 +155,45 @@ function golden_run_finish(status, detail) {
   golden_state_write(state);
 }
 
+function aurora_handoff_read() {
+  const now = Date.now();
+  const states = [];
+  for (const storage of [sessionStorage, localStorage]) {
+    try {
+      const state = JSON.parse(storage.getItem(AURORA_HANDOFF_KEY) || 'null');
+      if (state && state.completed && now - state.completed_at >= 0 &&
+          now - state.completed_at < AURORA_HANDOFF_TTL_MS) states.push(state);
+      else if (state) storage.removeItem(AURORA_HANDOFF_KEY);
+    } catch (ignore) {}
+  }
+  return states.sort((a, b) => b.completed_at - a.completed_at)[0] || null;
+}
+
+function aurora_handoff_write(detail) {
+  const state = {
+    completed: true,
+    completed_at: Date.now(),
+    detail: detail || 'Payload handoff completed',
+  };
+  for (const storage of [sessionStorage, localStorage]) {
+    try { storage.setItem(AURORA_HANDOFF_KEY, JSON.stringify(state)); } catch (ignore) {}
+  }
+  return state;
+}
+
+function aurora_handoff_restore(source) {
+  const state = aurora_handoff_read();
+  if (!state) return false;
+  if (typeof __aurora_set_phase === 'function') __aurora_set_phase('handoff-complete');
+  try {
+    if (typeof logger !== 'undefined' && logger.info)
+      logger.info(`[lifecycle] handoff guard restored from ${source || 'storage'}`);
+  } catch (ignore) {}
+  if (typeof show_handoff_guard === 'function') show_handoff_guard();
+  if (typeof set_status === 'function') set_status('HEN handoff already completed');
+  return true;
+}
+
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
 const CHAIN_BASE = (function () {
@@ -203,6 +245,7 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  if (aurora_handoff_restore('startup')) return;
   const run = golden_run_begin();
   if (run.duplicate) {
     const detail = run.state.status === 'handoff' || run.state.status === 'complete'
@@ -306,53 +349,6 @@ async function main() {
     // leaves the console on this page; ?autoloaddelay=<ms> (or ?plddelay=<ms>)
     // forces a fixed wait; ?autoload=<url> overrides the payload ELF URL.
     const params = new URLSearchParams(window.location.search || '');
-    const probeFetch = (url, timeoutMs) => new Promise((resolve, reject) => {
-      let settled = false;
-      let controller = null;
-      const finish = (fn, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        fn(value);
-      };
-      const timer = setTimeout(() => {
-        try { if (controller) controller.abort(); } catch (ignore) {}
-        finish(reject, new Error('probe-timeout'));
-      }, timeoutMs);
-      try {
-        if (typeof fetch !== 'function') { finish(reject, new Error('fetch-unavailable')); return; }
-        const init = { mode: 'no-cors', cache: 'no-store' };
-        if (typeof AbortController === 'function') {
-          controller = new AbortController();
-          init.signal = controller.signal;
-        }
-        fetch(url, init).then((response) => finish(resolve, response), (error) => finish(reject, error));
-      } catch (e) {
-        finish(reject, e);
-      }
-    });
-    const waitForElfldr = async (timeoutMs) => {
-      const started = perf_now();
-      let attempts = 0;
-      let lastErr = '';
-      while (perf_now() - started < timeoutMs) {
-        attempts++;
-        try {
-          await probeFetch('http://127.0.0.1:9021/?probe=' + attempts, 400);
-          return { ok: true, ms: Math.round(perf_now() - started), attempts, lastErr };
-        } catch (e) {
-          lastErr = `${(e && e.name) || 'Error'}:${(e && e.message) || e}`;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      return { ok: false, ms: Math.round(perf_now() - started), attempts, lastErr };
-    };
-    if (params.get('probe9021') === '1') {
-      logger.info('probe9021: probing elfldr 127.0.0.1:9021...');
-      const probe = await waitForElfldr(3000);
-      logger.info(`probe9021: ok=${probe.ok} ms=${probe.ms} attempts=${probe.attempts} err=${probe.lastErr}`);
-      if (params.get('noautoload') === '1' || params.get('nopld') === '1') return;
-    }
     if (params.get('noautoload') === '1' || params.get('nopld') === '1') {
       logger.info('Autoload skipped (?noautoload=1) - console stays on this page.');
       set_status('Jailbroken (autoload skipped)');
@@ -410,26 +406,13 @@ async function main() {
         logger.error(`handoff error: ${(e && e.message) || e}`);
       }
     };
-    // The offline app page is served from AppCache, where polling
-    // 127.0.0.1:9021 can fail until its 5 s timeout and delay the handoff.
-    // Keep the proven 500 ms fixed delay as the default; ready-poll is opt-in
-    // with ?readypoll=1 for diagnostics.
-    const readyQuery = params.get('readypoll');
-    const useReadyPoll = !safeMode && readyQuery === '1';
-    if (useReadyPoll) {
-      logger.info('readypoll: waiting for elfldr (2000ms deadline)...');
-      const ready = await waitForElfldr(2000);
-      logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
-      mark_time('handoff: readypoll done');
-      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
-      go();
-      diamond_poll_hen_ready();
-      return;
-    }
+    // The offline app page uses a fixed delay before the single handoff
+    // navigation. No readiness polling is performed from the browser.
     setTimeout(() => {
       mark_time('handoff: delay elapsed');
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
+      aurora_handoff_write('Payloads launched; HEN confirmation is external');
       golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
       go();
       diamond_poll_hen_ready();
@@ -498,11 +481,11 @@ function show_handoff_guard(detail) {
   try {
     const el = document.getElementById('success-banner');
     if (el) {
-      el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
+      el.textContent = 'HEN handoff already completed — press the PS button';
       el.hidden = false;
     }
     const label = document.getElementById('progress-stage');
-    if (label) label.textContent = 'HEN handoff complete — do not reload';
+    if (label) label.textContent = 'HEN handoff already completed — press the PS button';
     const bar = document.getElementById('progress-bar');
     if (bar) bar.style.width = '100%';
   } catch (ignore) {}

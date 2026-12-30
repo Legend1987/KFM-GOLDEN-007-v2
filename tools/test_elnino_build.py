@@ -134,12 +134,15 @@ def check_page_staging():
             "params.get('autoload') || defaultUrl",
             "window.location.href = dest",
             "'src/native/boot.fast.min.js'",
-            "params.get('readypoll')",
-            "waitForElfldr(2000)",
             "golden-v3-karken-run",
             "GOLDEN session protected",
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
+            "AURORA_HANDOFF_KEY",
+            "storage.setItem(AURORA_HANDOFF_KEY",
+            "aurora_handoff_restore('startup')",
+            "[lifecycle] handoff guard restored",
+            "HEN handoff already completed — press the PS button",
             "Payloads launched; HEN confirmation is external",
             "golden-handoff-frame",
             "topnav",
@@ -153,6 +156,11 @@ def check_page_staging():
             "load_script('src/native/arena.js')" not in main_js and
             "load_script('src/hen_ready.js')" not in main_js,
                 "main.js must not load retired native helper modules")
+        require("fetch('http://127.0.0.1:9021" not in main_js and
+                'fetch("http://127.0.0.1:9021' not in main_js and
+                "fetch('http://127.0.0.1:9090" not in main_js and
+                'fetch("http://127.0.0.1:9090' not in main_js,
+                "main.js must not fetch the prohibited 9021 or 9090 ports")
 
         with open(os.path.join(output, "index.html"), encoding="utf-8") as stream:
             staged_html = stream.read()
