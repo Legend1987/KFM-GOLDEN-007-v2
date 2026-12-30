@@ -1,0 +1,57 @@
+name: Build NOVA v1.0
+
+on:
+  push:
+    branches: [ nova-v1.0 ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install Python dependencies
+        run: pip install capstone
+
+      - name: Apply AURORA autoloader patch
+        run: python3 tools/apply_aurora_patch.py
+
+      - name: Run local tests (includes call-order assertion)
+        run: make test
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build SDK image
+        uses: docker/build-push-action@v6
+        with:
+          context: third_party/ps5-webkit-remote-loader
+          file: third_party/ps5-webkit-remote-loader/Dockerfile.sdk
+          load: true
+          tags: ps5-nova-sdk:latest
+
+      - name: Build NOVA installer ELF
+        run: |
+          set -euo pipefail
+          docker run --rm -u "$(id -u):$(id -g)" \
+            -e BUILD_TYPE=stable \
+            -e APP_BRAND=NOVA \
+            -e BUILD_VERSION=2.0.0 \
+            -v "$PWD":/src -w /src \
+            ps5-nova-sdk:latest make clean all APP_BRAND=NOVA BUILD_VERSION=2.0.0
+          sha256sum installer.elf
+
+      - name: Upload NOVA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-v2.0.0
+          path: installer.elf
+          retention-days: 30

@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v2.0.0] - 2026-12-30 — NOVA v1.0
+
+### Added — Discovery & Performance
+* **Pre-exploit jailbreak detection**: Probes elfldr at `127.0.0.1:9021` BEFORE running WebKit exploit. If system is already jailbroken (e.g. after PS5 system-triggered page reload), skips the entire exploit chain and goes directly to handoff. Saves 2-3 seconds on every reload.
+* **Deep binary analysis**: Reverse-engineered `autoload.elf`, `autoload.c` (ps5-unified-autoloader source), `userland.js`, `arena.js`, and 28 probe payload files to map PS5 system capabilities.
+* **NOVA Timing Engine**: Per-phase performance measurement (init, exploit, kernel, handoff, hen) with real-time UI timeline and final timing report.
+* **Lifecycle diagnostics**: `pagehide`, `visibilitychange`, `beforeunload`, `pageshow` listeners with localStorage backup and phase tracking.
+* **Script preloading**: HTML `<link rel="preload">` tags for all chain scripts to reduce network latency.
+* **Parallel script loading**: Exploit chain scripts loaded via `Promise.all` instead of sequential.
+* **Configurable profiles**: `?safe=1` for 500ms delay, default fast mode 200ms.
+
+### Discovered — PS5 System
+* `autoload.txt` config system at `/data/ps5_autoloader/autoload.txt` — sequences multiple payloads with configurable delays.
+* `return_home_after_success()` in payload manager — explains PS5 browser close after payload completion.
+* elfldr HTTP interface at `127.0.0.1:9021/?uri=` — remote ELF loading via URL.
+* `/dev/klog` readable from userland — kernel log access including PS button events.
+* Full userland API (file I/O, dlsym, load_prx, sysctl) in unstaged `userland.js` + `arena.js`.
+* PS5 browser process name: `SceNKWebProcess`.
+* 20+ internal .sprx modules loaded by autoloader including TEE client, Shell UI, JS compiler.
+
+### Changed
+* **Independent identity**: NOVA uses Title ID `NOVA00001` and port `18186`.
+* Modern dark UI with blue accent, RTL Arabic layout, 5-phase timeline, console log.
+* Duplicate run protection with sessionStorage TTL.
+* Recovery path for completed handoff sessions.
+
 ## [v1.1.0] - 2026-12-30 — AURORA v1.1
 
 ### Changed

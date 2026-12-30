@@ -1,55 +1,87 @@
 <!doctype html>
-<html lang="en">
+<html lang="ar" dir="rtl">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#071522" />
+    <meta name="theme-color" content="#0a0e17" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>[[APP_BRAND]] v1.1 — KARKEN HEN — PS5 14.00</title>
+    <title>[[APP_BRAND]] v2.0 — KARKEN HEN — PS5 14.00</title>
+    <link rel="preload" href="src/core.js" as="script" />
+    <link rel="preload" href="src/firmware/supported.js" as="script" />
+    <link rel="preload" href="src/native/boot.fast.min.js" as="script" />
+    <link rel="preload" href="src/webkit/arw.js" as="script" />
+    <link rel="preload" href="src/webkit/fontranges-entry.js" as="script" />
+    <link rel="preload" href="src/firmware/impl.js" as="script" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <main class="page">
-      <header class="intro">
-        <div class="brand-row">
-          <div class="brand-copy">
-            <h1>[[APP_BRAND]] <span class="brand-version">v1.1</span></h1>
-            <p class="edition-label">KARKEN HEN · LIVE MONITOR</p>
-            <p class="fw-detect" id="fw-detect" aria-live="polite" hidden>Detecting firmware…</p>
-          </div>
+      <header class="header">
+        <div class="brand">
+          <h1>[[APP_BRAND]]</h1>
+          <span class="ver">v2.0</span>
+          <span class="profile-badge" id="profile-badge">FAST</span>
+        </div>
+        <p class="fw" id="fw-detect" hidden></p>
+        <div class="status-row">
+          <span class="status-dot" id="status-dot"></span>
+          <span class="status-text" id="status-text">جاهز</span>
+          <span class="elapsed" id="elapsed">0.0s</span>
         </div>
       </header>
 
-      <section class="console" aria-label="Jailbreak logs">
-        <div class="console-header">
-          <div class="console-heading">
-            <span class="console-icon" aria-hidden="true">&gt;_</span>
-            <h2>Console</h2>
-          </div>
-          <span class="console-status"><span class="status-dot" id="status-dot"></span><span id="status-text">Ready</span></span>
+      <section class="timeline" id="timeline" aria-label="مراحل التفعيل">
+        <div class="phase" id="ph-init" data-phase="init">
+          <span class="ph-icon">①</span>
+          <span class="ph-label">تهيئة</span>
+          <span class="ph-time" id="pt-init"></span>
         </div>
-        <div class="log-output" id="log-output" role="log" aria-live="polite" aria-relevant="additions">
+        <div class="phase" id="ph-exploit" data-phase="exploit">
+          <span class="ph-icon">②</span>
+          <span class="ph-label">WebKit</span>
+          <span class="ph-time" id="pt-exploit"></span>
+        </div>
+        <div class="phase" id="ph-kernel" data-phase="kernel">
+          <span class="ph-icon">③</span>
+          <span class="ph-label">Kernel</span>
+          <span class="ph-time" id="pt-kernel"></span>
+        </div>
+        <div class="phase" id="ph-handoff" data-phase="handoff">
+          <span class="ph-icon">④</span>
+          <span class="ph-label">Handoff</span>
+          <span class="ph-time" id="pt-handoff"></span>
+        </div>
+        <div class="phase" id="ph-hen" data-phase="hen">
+          <span class="ph-icon">⑤</span>
+          <span class="ph-label">HEN</span>
+          <span class="ph-time" id="pt-hen"></span>
+        </div>
+      </section>
+
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+
+      <section class="console" aria-label="السجل">
+        <div class="console-hdr">
+          <span>السجل</span>
+          <span id="log-count">0</span>
+        </div>
+        <div class="log-output" id="log-output">
           <pre id="console"></pre>
         </div>
-        <div class="console-footer"><span>CONSOLE OUTPUT</span><span id="log-count">KARKEN profile</span></div>
       </section>
 
-      <p id="success-banner" class="success-banner" role="status" hidden></p>
-
-      <section id="progress-panel" class="progress-panel" aria-label="KARKEN progress">
-        <div class="progress-title"><span>KARKEN STATE</span><span id="progress-elapsed">0.0s</span></div>
-        <div class="progress-track"><span id="progress-bar"></span></div>
-        <div id="progress-stage" class="progress-stage">Preparing secure launch…</div>
-      </section>
-
-      <p id="restart-banner" class="restart-banner" role="alert" hidden>
-        Something failed &mdash; please <strong>restart your PS5</strong> and reload this page to try again.
+      <p id="success-banner" class="banner banner-ok" hidden></p>
+      <p id="restart-banner" class="banner banner-err" hidden>
+        فشل التفعيل — أعد تشغيل PS5 وحاول مجدداً
       </p>
+      <p id="recovery-banner" class="banner banner-warn" hidden></p>
     </main>
 
     <script>
       (function () {
-        const script = document.createElement('script');
+        var script = document.createElement('script');
         script.src = 'src/main.js';
         script.async = false;
         document.body.appendChild(script);
