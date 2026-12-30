@@ -38,6 +38,13 @@ const GOLDEN_RUN_TTL_MS = 120000;
 // second time. This is only browser-session state; it is not a claim that HEN
 // is active.
 const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
+// sessionStorage is scoped to one WebKit document/session.  PS5 can create a
+// fresh WebKit context when ShellUI refreshes or reopens the app, so keep a
+// short-lived handoff marker in localStorage as well.  It is deliberately
+// time-limited: after a reboot/long idle period the user can start fresh.
+const DIAMOND_HANDOFF_KEY = 'diamond-v1.1-handoff';
+const DIAMOND_HANDOFF_TTL_MS = 10 * 60 * 1000;
+const DIAMOND_LIFECYCLE_KEY = 'diamond-v1.1-lifecycle';
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
   exploit: ['WebKit exploit running', 22],
@@ -95,6 +102,63 @@ function golden_run_finish(status, detail) {
   golden_state_write(state);
 }
 
+function diamond_lifecycle_log(event_name, detail) {
+  const record = { event: event_name, detail: detail || '', ts: Date.now() };
+  try { localStorage.setItem(DIAMOND_LIFECYCLE_KEY, JSON.stringify(record)); } catch (e) {}
+  try {
+    if (typeof logger !== 'undefined' && logger.info) {
+      logger.info(`[lifecycle] ${event_name}${detail ? ` | ${detail}` : ''}`);
+    }
+  } catch (e) {}
+}
+
+function diamond_handoff_read() {
+  try {
+    const state = JSON.parse(localStorage.getItem(DIAMOND_HANDOFF_KEY) || 'null');
+    if (!state || !state.completed_at) return null;
+    const age = Date.now() - state.completed_at;
+    if (age < 0 || age >= DIAMOND_HANDOFF_TTL_MS) {
+      localStorage.removeItem(DIAMOND_HANDOFF_KEY);
+      return null;
+    }
+    return state;
+  } catch (e) { return null; }
+}
+
+function diamond_handoff_write(detail) {
+  const state = { completed: true, completed_at: Date.now(), detail: detail || '' };
+  try { localStorage.setItem(DIAMOND_HANDOFF_KEY, JSON.stringify(state)); } catch (e) {}
+  return state;
+}
+
+function diamond_restore_handoff(source) {
+  const state = diamond_handoff_read();
+  if (!state || window.__diamond_handoff_restored) return !!state;
+  window.__diamond_handoff_restored = true;
+  diamond_lifecycle_log('handoff-guard', `${source || 'startup'}; no exploit restart`);
+  try { golden_run_finish('complete', state.detail || 'HEN/FPKG handoff already completed'); } catch (e) {}
+  try { golden_stage('complete', 'HEN/FPKG handoff already completed — no restart'); } catch (e) {}
+  try { show_handoff_guard('HEN/FPKG handoff already completed — no restart'); } catch (e) {}
+  try { set_status('HEN/FPKG complete — no restart'); } catch (e) {}
+  return true;
+}
+
+// These events distinguish a same-document hide/restore from a real page
+// teardown.  They are diagnostic only; none of them navigates the page.
+window.addEventListener('visibilitychange', () => {
+  diamond_lifecycle_log('visibilitychange', `state=${document.visibilityState}`);
+});
+window.addEventListener('pagehide', (event) => {
+  diamond_lifecycle_log('pagehide', `persisted=${event.persisted}`);
+});
+window.addEventListener('beforeunload', () => {
+  diamond_lifecycle_log('beforeunload', '');
+});
+window.addEventListener('pageshow', (event) => {
+  diamond_lifecycle_log('pageshow', `persisted=${event.persisted}`);
+  if (event.persisted) diamond_restore_handoff('pageshow/bfcache');
+});
+
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
 const CHAIN_BASE = (function () {
@@ -146,6 +210,9 @@ function load_script(src) {
 async function main() {
   await load_script('src/core.js');
   logger.init();
+  diamond_lifecycle_log('startup', window.performance && performance.navigation
+    ? `navigationType=${performance.navigation.type}` : 'navigationType=unknown');
+  if (diamond_restore_handoff('startup')) return;
   const run = golden_run_begin();
   if (run.duplicate) {
     const detail = run.state.status === 'handoff' || run.state.status === 'complete'
@@ -351,14 +418,17 @@ async function main() {
       logger.info('readypoll: waiting for elfldr (750ms deadline)...');
       const ready = await waitForElfldr(750);
       logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
+      diamond_handoff_write('Payloads sent; HEN/FPKG state is external');
+      golden_run_finish('handoff', 'Payloads sent; HEN/FPKG confirmation is external');
       go();
       return;
     }
     setTimeout(() => {
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
-      go();
+      diamond_handoff_write('Payloads sent; HEN/FPKG state is external');
       golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
+      go();
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
