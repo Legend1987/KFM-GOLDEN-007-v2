@@ -140,7 +140,7 @@ def check_page_staging():
             "GOLDEN session protected",
             "Payload handoff already sent",
             "GOLDEN_HANDOFF_TTL_MS",
-            "Payloads launched; HEN confirmation is external",
+            "Waiting for external HEN/FPKG confirmation",
             "golden-handoff-frame",
             "topnav",
         ):

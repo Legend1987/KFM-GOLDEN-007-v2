@@ -43,7 +43,7 @@ const GOLDEN_HANDOFF_TTL_MS = 10 * 60 * 1000;
 // short-lived handoff marker in localStorage as well.  It is deliberately
 // time-limited: after a reboot/long idle period the user can start fresh.
 const DIAMOND_HANDOFF_KEY = 'diamond-v1.1-handoff';
-const DIAMOND_HANDOFF_TTL_MS = 10 * 60 * 1000;
+const DIAMOND_HANDOFF_TTL_MS = 5 * 60 * 1000;
 const DIAMOND_LIFECYCLE_KEY = 'diamond-v1.1-lifecycle';
 const KARKEN_STAGES = {
   start: ['Preparing secure launch', 4],
@@ -66,8 +66,10 @@ function golden_run_begin() {
   const now = Date.now();
   const age = previous && now - (previous.updated || previous.started || 0);
   const protected_status = previous &&
-    (previous.status === 'running' || previous.status === 'handoff' || previous.status === 'complete');
-  const protected_ttl = previous && previous.status === 'running'
+    (previous.status === 'running' || previous.status === 'handoff_scheduled' ||
+      previous.status === 'handoff_dispatched' || previous.status === 'handoff' ||
+      previous.status === 'complete');
+  const protected_ttl = previous && (previous.status === 'running' || previous.status === 'handoff_scheduled')
     ? GOLDEN_RUN_TTL_MS
     : GOLDEN_HANDOFF_TTL_MS;
   if (protected_status && age >= 0 && age < protected_ttl) {
@@ -115,8 +117,8 @@ function diamond_lifecycle_log(event_name, detail) {
 function diamond_handoff_read() {
   try {
     const state = JSON.parse(localStorage.getItem(DIAMOND_HANDOFF_KEY) || 'null');
-    if (!state || !state.completed_at) return null;
-    const age = Date.now() - state.completed_at;
+    if (!state || state.state !== 'handoff_dispatched' || !state.dispatched_at) return null;
+    const age = Date.now() - state.dispatched_at;
     if (age < 0 || age >= DIAMOND_HANDOFF_TTL_MS) {
       localStorage.removeItem(DIAMOND_HANDOFF_KEY);
       return null;
@@ -126,7 +128,11 @@ function diamond_handoff_read() {
 }
 
 function diamond_handoff_write(detail) {
-  const state = { completed: true, completed_at: Date.now(), detail: detail || '' };
+  const state = {
+    state: 'handoff_dispatched',
+    dispatched_at: Date.now(),
+    detail: detail || 'Payload handoff already sent',
+  };
   try { localStorage.setItem(DIAMOND_HANDOFF_KEY, JSON.stringify(state)); } catch (e) {}
   return state;
 }
@@ -136,10 +142,9 @@ function diamond_restore_handoff(source) {
   if (!state || window.__diamond_handoff_restored) return !!state;
   window.__diamond_handoff_restored = true;
   diamond_lifecycle_log('handoff-guard', `${source || 'startup'}; no exploit restart`);
-  try { golden_run_finish('complete', state.detail || 'HEN/FPKG handoff already completed'); } catch (e) {}
-  try { golden_stage('complete', 'HEN/FPKG handoff already completed — no restart'); } catch (e) {}
-  try { show_handoff_guard('HEN/FPKG handoff already completed — no restart'); } catch (e) {}
-  try { set_status('HEN/FPKG complete — no restart'); } catch (e) {}
+  try { golden_run_finish('handoff_dispatched', state.detail || 'Payload handoff already sent'); } catch (e) {}
+  try { show_handoff_guard(); } catch (e) {}
+  try { set_status('Waiting for external HEN/FPKG confirmation'); } catch (e) {}
   return true;
 }
 
@@ -215,15 +220,12 @@ async function main() {
   if (diamond_restore_handoff('startup')) return;
   const run = golden_run_begin();
   if (run.duplicate) {
-    const detail = run.state.status === 'handoff' || run.state.status === 'complete'
-      ? 'Payload handoff already sent — do not reload'
-      : 'A previous attempt is still active';
+    const dispatched = run.state.status === 'handoff_dispatched' || run.state.status === 'handoff' || run.state.status === 'complete';
+    const detail = dispatched ? 'Payload handoff already sent' : 'Payload handoff scheduled';
     golden_stage(run.state.stage || 'verify', detail);
     logger.info(`GOLDEN session protected: ${detail}.`);
     show_handoff_guard(detail);
-    set_status(run.state.status === 'handoff' || run.state.status === 'complete'
-      ? 'HEN handoff complete'
-      : 'Already running');
+    set_status(dispatched ? 'Waiting for external HEN/FPKG confirmation' : 'Payload handoff scheduled');
     return;
   }
   golden_stage('start');
@@ -404,8 +406,10 @@ async function main() {
         } else {
           handoff_frame(dest);
         }
+        return true;
       } catch (e) {
         logger.error(`handoff error: ${(e && e.message) || e}`);
+        return false;
       }
     };
     // The offline app page is served from AppCache, where polling
@@ -415,20 +419,28 @@ async function main() {
     const readyQuery = params.get('readypoll');
     const useReadyPoll = !safeMode && readyQuery === '1';
     if (useReadyPoll) {
+      golden_run_finish('handoff_scheduled', 'Waiting to dispatch payload handoff');
       logger.info('readypoll: waiting for elfldr (750ms deadline)...');
       const ready = await waitForElfldr(750);
       logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
-      diamond_handoff_write('Payloads sent; HEN/FPKG state is external');
-      golden_run_finish('handoff', 'Payloads sent; HEN/FPKG confirmation is external');
-      go();
+      if (go()) {
+        diamond_handoff_write('Payload handoff already sent');
+        golden_run_finish('handoff_dispatched', 'Payload handoff already sent');
+      } else {
+        golden_run_finish('failed', 'Payload handoff could not be dispatched');
+      }
       return;
     }
+    golden_run_finish('handoff_scheduled', 'Waiting to dispatch payload handoff');
     setTimeout(() => {
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
-      diamond_handoff_write('Payloads sent; HEN/FPKG state is external');
-      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
-      go();
+      if (go()) {
+        diamond_handoff_write('Payload handoff already sent');
+        golden_run_finish('handoff_dispatched', 'Payload handoff already sent');
+      } else {
+        golden_run_finish('failed', 'Payload handoff could not be dispatched');
+      }
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
@@ -475,15 +487,15 @@ function show_success() {
 // Displayed on a reload after handoff. The exploit chain must not be restarted
 // from this page: the payload has already been given to elfldr and HEN status
 // is owned by the console-side payloads.
-function show_handoff_guard(detail) {
+function show_handoff_guard() {
   try {
     const el = document.getElementById('success-banner');
     if (el) {
-      el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
+      el.textContent = 'Payload handoff already sent\nWaiting for external HEN/FPKG confirmation';
       el.hidden = false;
     }
     const label = document.getElementById('progress-stage');
-    if (label) label.textContent = 'HEN handoff complete — do not reload';
+    if (label) label.textContent = 'Payload handoff already sent';
     const bar = document.getElementById('progress-bar');
     if (bar) bar.style.width = '100%';
   } catch (ignore) {}

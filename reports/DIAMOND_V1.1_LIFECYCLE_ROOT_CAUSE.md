@@ -30,10 +30,13 @@ ShellUI/system lifecycle event or a bootstrapper side effect.
 - `startup` — new script/document startup;
 - `handoff-guard` — return suppressed because handoff was already recorded.
 
-The durable marker is `localStorage['diamond-v1.1-handoff']`, with a ten-minute
-TTL. It is written before either the iframe handoff or `?topnav=1` navigation.
-On startup or a bfcache `pageshow`, the marker renders the completed HEN/FPKG
-handoff state and returns before `main()` can start the exploit or handoff.
+The durable marker is `localStorage['diamond-v1.1-handoff']`, with a five-minute
+TTL. It is written only after `go()` successfully starts either the iframe
+handoff or `?topnav=1` navigation. The session state distinguishes
+`handoff_scheduled` from `handoff_dispatched`. On startup or a bfcache
+`pageshow`, a dispatched marker returns before `main()` can start the exploit or
+handoff and shows only `Payload handoff already sent` and `Waiting for external
+HEN/FPKG confirmation`.
 
 Interpretation on PS5:
 
@@ -43,7 +46,8 @@ Interpretation on PS5:
   new document/WebKit context; the guard must prevent a second exploit.
 - `beforeunload`/`pagehide` immediately after the bootstrapper log and no
   project `topnav=1`: likely external ShellUI/system/payload lifecycle; the
-  new page should show the completed state and remain inert.
+  new page should show the dispatched-handoff state and remain inert; it must
+  not claim that HEN/FPKG itself has completed.
 
 ## Rollback
 
