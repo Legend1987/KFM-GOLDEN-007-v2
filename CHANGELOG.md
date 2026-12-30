@@ -29,10 +29,10 @@ All notable changes to this project will be documented in this file.
 |-------|---------|------|-------|--------|
 | Script loading | `Promise.all()` parallel | Sequential `for` + HTML preload | Unknown | [غير مقاسة] |
 | Handoff delay | 500ms fixed | 200ms default | -300ms config | [غير مقاسة] |
-| waitForElfldr | opt-in probe | Safe fallback only (`?readypoll=1` or `?safe=1`) | Behavioral | [مؤكد] |
+| waitForElfldr | opt-in probe | Optional diagnostic fallback (`?readypoll=1` / `?safe=1`); not evidence of HEN_READY | Behavioral | [مؤكد] |
 | Handoff guard | sessionStorage only | `handoff_count` + `attempt_id` | Correctness fix | [مؤكد] |
 | Reload behavior | "protected" block | RECOVERY -> WAIT_EXTERNAL_HEN | Behavioral change | [مؤكد] |
-| Call order | state_write timing unclear | state_write BEFORE go() (CI-verified) | Correctness fix | [مؤكد] |
+| Call order | state_write timing unclear | state_write BEFORE go() (CI verifies code order only; runtime persistence during crash/reload is [غير مثبت]) | Correctness fix | [مؤكد — code order] |
 
 **Timing: [غير مقاسة]**
 * Handoff delay 200ms vs 500ms is a configuration difference, NOT a measured improvement.
@@ -67,22 +67,28 @@ All notable changes to this project will be documented in this file.
 
 **Classification:** Debug-staging cannot be executed automatically at startup/resume from the browser layer alone. It requires native installer changes.
 
+### What NOVA is
+NOVA = DIAMOND + lifecycle guards + diagnostics + new UI + profiles.
+It is NOT a re-engineering of handoff or native lifecycle. Startup/resume and
+debug-staging remain theoretical analysis, not implemented features. NOVA does
+not claim to be faster or more reliable than DIAMOND until PS5 runtime A/B.
+
 ### Added
-* **NOVA Timing Engine**: Per-phase measurement with final report [مؤكد].
+* **Timing instrumentation**: Per-phase measurement code in browser [مؤكد]. Runtime timing results [غير متاحة حتى اختبار PS5].
 * **Lifecycle diagnostics**: pagehide/visibilitychange/beforeunload/pageshow with localStorage [مؤكد].
 * **Script preloading**: `<link rel="preload">` for chain scripts [مؤكد].
-* **Configurable profiles**: `?safe=1` (500ms) vs default fast (200ms) [مؤكد].
+* **Configurable profiles**: `?safe=1` (500ms) vs default (200ms) [مؤكد — code exists; impact [غير مقاسة]].
 * **Recovery path**: Reload after handoff enters WAIT_EXTERNAL_HEN [مؤكد].
 * **Handoff protection**: `handoff_count` prevents duplicate handoff [مؤكد].
-* **KARKEN startup sequence logging**: Documents actual payload chain in browser console [مؤكد].
+* **waitForElfldr diagnostic fallback**: Optional probe via `?readypoll=1` or `?safe=1`; not used by default and not evidence of HEN_READY [مؤكد].
 
 ### Changed
 * **Independent identity**: NOVA uses Title ID `NOVA00001` and port `18186`.
 * Modern dark UI with blue accent, RTL Arabic, 5-phase timeline.
 * Default handoff delay configured at 200ms (vs DIAMOND 500ms) [غير مقاسة — config only].
-* `waitForElfldr` retained as safe fallback: `?readypoll=1` or `?safe=1` enables it.
-* Port probing removed from default (fast) path; available only via safe fallback.
-* `golden_state_write` call order fixed: writes BEFORE `go()` (CI-verified call-order assertion).
+* `waitForElfldr` retained as optional diagnostic fallback; not used by default and not evidence of HEN_READY.
+* Port probing removed from default (fast) path; available only via diagnostic fallback.
+* `golden_state_write` call order fixed: writes BEFORE `go()` (CI verifies code order only; runtime persistence during crash/reload is [غير مثبت]).
 
 ## [v1.1.0] - 2026-12-30 — AURORA v1.1
 
