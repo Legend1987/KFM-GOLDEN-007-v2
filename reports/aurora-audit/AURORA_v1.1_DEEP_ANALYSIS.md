@@ -65,17 +65,20 @@ fontranges_main()
 - الـ iframe لا يعطي feedback — `onload` يعني فقط أن HTTP response وصل
 - لا يوجد آلية لمعرفة حالة HEN/FPKG من داخل WebKit
 
-## 5. سبب الـ Reload [تجريبي]
+## 5. سبب الـ Reload [تجريبي — مُستخرج من فيديو GOLDEN v3.2، وليس دليلاً على AURORA]
 
-**ما نعرفه [مؤكد]:**
+**ما نعرفه [مؤكد] من كود AURORA:**
 - لا يوجد `location.reload()` أو `location.href = ...` في الكود (باستثناء `?topnav=1`)
-- الـ reload يحصل ~14.7 ثانية بعد بدء الـ exploit (من تحليل الفيديو)
-- بعد الـ reload، الصفحة تكتشف `golden_state_read()` → `duplicate: true` → تعرض handoff guard
+- بعد أي reload، الصفحة تكتشف `golden_state_read()` → `duplicate: true` → تعرض handoff guard
+
+**ما رُصد في فيديو GOLDEN v3.2 [تجريبي — قد لا ينطبق على AURORA]:**
+- الـ reload يحصل ~14.7 ثانية بعد بدء الـ exploit (من تحليل فيديو GOLDEN)
+- هذا رُصد على GOLDEN v3.2.0 (port 18183, Title ID GLDN00001) وليس على AURORA
+- AURORA تستخدم هوية مختلفة (port 18185, Title ID AURA00001) وNOP patch — قد يختلف السلوك
 
 **الفرضية [تجريبي]:**
-- SceShellCore أو SceNKWebProcess يعيد تحميل الصفحة بعد تعديل kernel/shellcore
-- هذا سلوك نظام PS5 وليس من كودنا
-- الـ NOP patch في autoload.elf منع إغلاق المتصفح مبكراً، لكن الـ reload لا يزال يحصل
+- SceShellCore أو SceNKWebProcess قد يعيد تحميل الصفحة بعد تعديل kernel/shellcore
+- يتطلب اختباراً فعلياً على PS5 مع AURORA v1.1 للتأكد
 
 ## 6. `native_syscall` متاح لكن `alloc_string` غير متاحة [مؤكد]
 
@@ -92,18 +95,18 @@ fontranges_main()
 
 ## 7. الخدمات المكتشفة على PS5 [مؤكد]
 
-| المنفذ | الخدمة | البروتوكول | الحالة |
+| المنفذ | الوصف | البروتوكول | التصنيف |
 |--------|--------|-----------|--------|
-| 9021 | elfldr.elf | HTTP (يتوقع ELF upload) | مؤكد |
-| 9048 | غير معروف | ثنائي (يرسل 0x01) | مؤكد الوجود، غير مثبت الوظيفة |
-| 9090 | PKG Queue Manager | HTTP + JSON | مؤكد الوجود، schema غير موثق |
+| 9021 | elfldr.elf | HTTP (يتوقع ELF upload) | [مؤكد] — استجابة HTTP مُثبتة |
+| 9048 | غير معروف | ثنائي (يرسل 0x01) | [غير مثبت] — منفذ مفتوح فقط |
+| 9090 | منفذ مفتوح (يرد HTTP) | HTTP | [غير مثبت] — منفذ مفتوح، service schema غير موثق من مصدر موثوق |
 
 ## 8. مقارنة GOLDEN / DIAMOND / AURORA
 
 | الميزة | GOLDEN | DIAMOND v1.2 | AURORA v1.1 |
 |--------|--------|-------------|-------------|
-| Port | 18183 | 18184 | 18184 |
-| Title ID | GLDN00001 | DMND00001 | DMND00001 |
+| Port | 18183 | 18184 | 18185 |
+| Title ID | GLDN00001 | DMND00001 | AURA00001 |
 | NOP patch | لا | لا | نعم [مؤكد] |
 | Lifecycle logging | لا | لا | نعم [مؤكد] |
 | HEN polling | dead code | dead code | صادق (يسجّل عدم التوفر) |
@@ -135,8 +138,8 @@ fontranges_main()
 
 | العنصر | السبب | التصنيف |
 |--------|-------|---------|
-| HTTP poll على 9090 | schema غير موثق من مصدر موثوق | غير مثبت |
-| HTTP poll على 9021 | لا يعطي حالة HEN | غير مثبت |
+| HTTP poll على 9090 | منفذ مفتوح فقط — لا service schema موثق | غير مثبت |
+| HTTP poll على 9021 | لا يعطي حالة HEN، قد يتداخل مع elfldr | غير مثبت |
 | Inline alloc_string | يتطلب اختبار stage_view بعد exploit | تجريبي |
 | منع reload النظام | سلوك SceShellCore/kernel | غير مثبت |
 | Port 9048 usage | بروتوكول غير معروف | غير مثبت |

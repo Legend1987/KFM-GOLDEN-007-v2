@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v1.1.0] - 2026-12-30 — AURORA v1.1
+
+### Changed
+* **Independent identity**: AURORA now uses its own Title ID (`AURA00001`) and port (`18185`), fully separate from DIAMOND (`DMND00001`/`18184`) and GOLDEN (`GLDN00001`/`18183`).
+* **Fixed dead-code HEN polling**: `hen_ready.js` is not staged in the final artifact (`UNSTAGED_FILES` in `build_elnino_page.py`), so `diamond_file_exists()` was never defined at runtime. All prior HEN/FPKG polling was dead code. Replaced with honest status reporting.
+* **Lifecycle diagnostics**: Added `pagehide`, `visibilitychange`, `beforeunload`, `pageshow` event listeners with timestamps and `__aurora_set_phase()` tracking for diagnosing PS5 system-level page reloads.
+* **Deep analysis report**: `reports/aurora-audit/AURORA_v1.1_DEEP_ANALYSIS.md` — full artifact vs source analysis, call graph, load order, timing, and classified findings ([مؤكد/تجريبي/غير مثبت]).
+
 ## [v1.0.0] - 2026-12-30 — AURORA v1.0
 
 ### Changed

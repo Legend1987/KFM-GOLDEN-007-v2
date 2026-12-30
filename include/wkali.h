@@ -12,8 +12,8 @@
 /* Network Settings — arbitrary port, chosen to avoid colliding with other
  * homebrew HTTP servers (must match the deeplink in assets/param.json.template) */
 #if defined(AURORA_BUILD)
-#define WKALI_PORT 18184
-#define WKAL_TITLE_ID "DMND00001"
+#define WKALI_PORT 18185
+#define WKAL_TITLE_ID "AURA00001"
 #define WKALI_THREAD_NAME "aura.elf"
 #elif defined(DIAMOND_BUILD)
 #define WKALI_PORT 18184
