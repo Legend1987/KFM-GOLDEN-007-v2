@@ -229,6 +229,8 @@ async function main() {
     return;
   }
 
+  show_success();
+  mark_time('main: exploit done');
   golden_stage('debug');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
@@ -314,6 +316,7 @@ async function main() {
     logger.info('KARKEN sequence: kstuff -> 3000ms -> bootstrapper');
     logger.info(`via elfldr: ${dest}`);
     set_status('Starting KARKEN HEN...');
+    mark_time('handoff: starting elfldr');
     golden_stage('elfldr');
     const handoff_frame = (url) => {
       const existing = document.getElementById('golden-handoff-frame');
@@ -324,6 +327,12 @@ async function main() {
       frame.tabIndex = -1;
       frame.hidden = true;
       frame.onload = () => {
+        mark_time('handoff: elfldr frame loaded');
+        logger.info('elfldr frame loaded — handoff accepted');
+        golden_stage('kstuff', 'elfldr accepted payload');
+      };
+      frame.onerror = () => {
+        logger.error('elfldr frame failed to load');
       };
       document.body.appendChild(frame);
       frame.src = url;
@@ -348,17 +357,22 @@ async function main() {
     const readyQuery = params.get('readypoll');
     const useReadyPoll = !safeMode && readyQuery === '1';
     if (useReadyPoll) {
-      logger.info('readypoll: waiting for elfldr (750ms deadline)...');
-      const ready = await waitForElfldr(750);
+      logger.info('readypoll: waiting for elfldr (2000ms deadline)...');
+      const ready = await waitForElfldr(2000);
       logger.info(`readypoll: ok=${ready.ok} ms=${ready.ms} attempts=${ready.attempts} err=${ready.lastErr}`);
+      mark_time('handoff: readypoll done');
+      golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
       go();
+      diamond_poll_hen_ready();
       return;
     }
     setTimeout(() => {
+      mark_time('handoff: delay elapsed');
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
-      go();
       golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
+      go();
+      diamond_poll_hen_ready();
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
@@ -400,6 +414,46 @@ function show_success() {
     }
     set_status('Jailbroken');
   } catch (ignore) {}
+}
+
+// Poll for HEN readiness after handoff using the kernel-level file check from
+// hen_ready.js. Checks /system_tmp/onionhen/ready/bootstrap_done every 500ms
+// for up to 30 seconds. This is the DIAMOND v1.2 reliable HEN_READY signal.
+function diamond_poll_hen_ready() {
+  if (typeof diamond_file_exists !== 'function') {
+    logger.info('hen_ready: diamond_file_exists not available, skipping poll');
+    return;
+  }
+  golden_stage('verify', 'Polling for HEN readiness');
+  logger.info('hen_ready: polling /system_tmp/onionhen/ready/bootstrap_done (30s deadline)');
+  const started = Date.now();
+  const deadline = 30000;
+  const interval = 500;
+  const poll = () => {
+    const elapsed = Date.now() - started;
+    if (elapsed > deadline) {
+      mark_time('hen_ready: timeout');
+      logger.info(`hen_ready: timeout after ${Math.round(elapsed)}ms — HEN status unknown`);
+      golden_stage('complete', 'HEN poll timed out — check PS button');
+      golden_run_finish('complete', 'HEN poll timed out');
+      set_status('Payload complete (HEN unconfirmed)');
+      return;
+    }
+    try {
+      if (diamond_file_exists('/system_tmp/onionhen/ready/bootstrap_done')) {
+        mark_time('hen_ready: confirmed');
+        logger.info(`hen_ready: HEN READY confirmed at ${Math.round(elapsed)}ms`);
+        golden_stage('complete', 'AniketosHEN active');
+        golden_run_finish('complete', 'HEN confirmed via bootstrap_done');
+        set_status('HEN Active');
+        return;
+      }
+    } catch (e) {
+      logger.error(`hen_ready: poll error: ${(e && e.message) || e}`);
+    }
+    setTimeout(poll, interval);
+  };
+  setTimeout(poll, interval);
 }
 
 // Displayed on a reload after handoff. The exploit chain must not be restarted

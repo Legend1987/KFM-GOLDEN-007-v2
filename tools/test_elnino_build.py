@@ -135,7 +135,7 @@ def check_page_staging():
             "window.location.href = dest",
             "'src/native/boot.fast.min.js'",
             "params.get('readypoll')",
-            "waitForElfldr(750)",
+            "waitForElfldr(2000)",
             "golden-v3-karken-run",
             "GOLDEN session protected",
             "Payload handoff already sent",
@@ -143,6 +143,9 @@ def check_page_staging():
             "Payloads launched; HEN confirmation is external",
             "golden-handoff-frame",
             "topnav",
+            "diamond_poll_hen_ready",
+            "show_success()",
+            "mark_time('main: exploit done')",
         ):
             require(expected in main_js, "main.js handoff is missing: " + expected)
         require("load_script('src/native/rop.js')" not in main_js and

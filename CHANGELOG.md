@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v3.4.0] - 2026-12-30
+
+### Changed — DIAMOND v1.2
+* Restored `show_success()` call after exploit succeeds — user sees "Jailbroken" before handoff starts.
+* Integrated `diamond_file_exists()` polling loop: after handoff, polls `/system_tmp/onionhen/ready/bootstrap_done` every 500 ms for 30 s to detect real HEN readiness.
+* Added `frame.onload`/`onerror` callbacks to the elfldr handoff iframe — logs and updates stage when elfldr accepts or rejects the payload.
+* Added `mark_time()` calls for every KARKEN stage: exploit done, elfldr start, delay elapsed, readypoll done, HEN ready/timeout.
+* Fixed state ordering: `golden_run_finish('handoff')` now fires before `go()`, closing the crash-gap where state could remain 'running' after handoff.
+* Increased `waitForElfldr()` ready-poll timeout from 750 ms to 2000 ms with early exit on success.
+* All changes are additive (logging, polling, UI feedback) — exploit chain, kstuff, bootstrapper and !3000 timing are untouched.
+
 ## [v3.3.0] - 2026-12-29
 
 ### Changed

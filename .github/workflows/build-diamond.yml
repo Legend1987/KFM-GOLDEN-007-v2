@@ -1,8 +1,8 @@
-name: Build DIAMOND V1.0
+name: Build DIAMOND V1.2
 
 on:
   push:
-    branches: [ diamond-v1, diamond-v1.1 ]
+    branches: [ diamond-v1, diamond-v1.1, diamond-v1.2 ]
   workflow_dispatch:
 
 permissions:
@@ -41,14 +41,14 @@ jobs:
           docker run --rm -u "$(id -u):$(id -g)" \
             -e BUILD_TYPE=stable \
             -e APP_BRAND=DIAMOND \
-            -e BUILD_VERSION=1.1.0 \
+            -e BUILD_VERSION=1.2.0 \
             -v "$PWD":/src -w /src \
-            ps5-diamond-autoloader-sdk:latest make clean all APP_BRAND=DIAMOND BUILD_VERSION=1.1.0
+            ps5-diamond-autoloader-sdk:latest make clean all APP_BRAND=DIAMOND BUILD_VERSION=1.2.0
           sha256sum installer.elf
 
       - name: Upload DIAMOND artifact
         uses: actions/upload-artifact@v4
         with:
-          name: diamond-v1.1.0
+          name: diamond-v1.2.0
           path: installer.elf
           retention-days: 30
