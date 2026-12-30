@@ -140,7 +140,15 @@ function golden_run_begin() {
   if (protected_status && age >= 0 && age < protected_ttl) {
     return { duplicate: true, state: previous };
   }
-  var state = { id: now + '-' + Math.floor(Math.random() * 10000), status: 'running', stage: 'start', started: now };
+  var attempt_id = now.toString(36) + Math.floor(Math.random() * 0xFFFF).toString(16);
+  var state = {
+    id: now + '-' + Math.floor(Math.random() * 10000),
+    attempt_id: attempt_id,
+    status: 'running',
+    stage: 'start',
+    started: now,
+    handoff_count: 0
+  };
   golden_state_write(state);
   return { duplicate: false, state: state };
 }
@@ -180,24 +188,6 @@ function load_script(src) {
 }
 //#endregion
 
-//#region Pre-exploit jailbreak detection
-function check_elfldr() {
-  return new Promise(function (resolve) {
-    try {
-      var xhr = new XMLHttpRequest();
-      xhr.open('GET', 'http://127.0.0.1:9021/', true);
-      xhr.timeout = 1500;
-      xhr.onload = function () { resolve(true); };
-      xhr.onerror = function () { resolve(false); };
-      xhr.ontimeout = function () { resolve(false); };
-      xhr.send();
-    } catch (e) {
-      resolve(false);
-    }
-  });
-}
-//#endregion
-
 //#region Recovery Path
 function try_recovery() {
   var prev = golden_state_read();
@@ -205,7 +195,7 @@ function try_recovery() {
   if (prev.status === 'handoff' || prev.status === 'complete') {
     var age = Date.now() - (prev.updated || prev.started || 0);
     if (age < GOLDEN_HANDOFF_TTL_MS) {
-      NOVA.set_status('تم التفعيل سابقاً — اضغط PS', 'ok');
+      NOVA.set_status('RECOVERY — انتظار HEN خارجي', 'ok');
       NOVA.set_progress(100);
       var bar = document.getElementById('progress-bar');
       if (bar) bar.classList.add('ok');
@@ -213,11 +203,12 @@ function try_recovery() {
       if (badge) { badge.textContent = 'RECOVERY'; badge.className = 'profile-badge recovery'; }
       var banner = document.getElementById('recovery-banner');
       if (banner) {
-        banner.textContent = 'تم handoff سابقاً (' + (age / 1000).toFixed(0) + 's ago). لا حاجة لإعادة exploit.';
+        banner.textContent = 'تم handoff (attempt ' + (prev.attempt_id || '?') + '). انتظر تفعيل HEN — اضغط PS.';
         banner.hidden = false;
       }
       logger.info('RECOVERY: handoff already completed ' + (age / 1000).toFixed(1) + 's ago');
-      logger.info('RECOVERY: status=' + prev.status + ' stage=' + prev.stage);
+      logger.info('RECOVERY: attempt_id=' + (prev.attempt_id || 'none') + ' status=' + prev.status + ' stage=' + prev.stage);
+      logger.info('RECOVERY: NO re-exploit, NO re-handoff — WAIT_EXTERNAL_HEN');
       var order = ['init', 'exploit', 'kernel', 'handoff', 'hen'];
       for (var i = 0; i < order.length; i++) {
         var el = document.getElementById('ph-' + order[i]);
@@ -270,77 +261,59 @@ async function main() {
   }
 
   logger.info('PS5 firmware ' + FW_VERSION + ' — مدعوم');
-
-  // ── ELFLDR PRE-CHECK ──
-  NOVA.set_status('فحص elfldr...', '');
-  var elfldr_alive = await check_elfldr();
   var init_ms = NOVA.phase_end('init', true);
   logger.info('init: ' + init_ms + 'ms');
 
-  if (elfldr_alive) {
-    logger.info('');
-    logger.info('★ elfldr detected at 127.0.0.1:9021 — system already jailbroken');
-    logger.info('★ SKIPPING EXPLOIT — direct handoff');
-    NOVA.phase_start('exploit');
-    NOVA.phase_end('exploit', true);
-    NOVA.phase_start('kernel');
-    NOVA.phase_end('kernel', true);
-    NOVA.set_progress(70);
-    var badge = document.getElementById('profile-badge');
-    if (badge) { badge.textContent = 'RESUME'; badge.className = 'profile-badge recovery'; }
-    show_success();
-    mark_time('exploit skipped — elfldr alive');
-  } else {
-    // ── EXPLOIT PHASE ──
-    NOVA.phase_start('exploit');
-    __nova_set_phase('exploit');
-    golden_stage('exploit');
-    NOVA.set_status('WebKit exploit...', '');
-    NOVA.set_progress(10);
+  // ── EXPLOIT PHASE ──
+  NOVA.phase_start('exploit');
+  __nova_set_phase('exploit');
+  golden_stage('exploit');
+  NOVA.set_status('WebKit exploit...', '');
+  NOVA.set_progress(10);
 
-    var chainScripts = [
-      'src/firmware/offsets/' + FW_VERSION + '.js',
-      'src/firmware/calibration/' + FW_VERSION + '.js',
-      'src/firmware/impl.js',
-      'src/webkit/arw.js',
-      'src/native/boot.fast.min.js',
-      'src/webkit/fontranges-entry.js',
-    ];
-    await Promise.all(chainScripts.map(function (src) {
-      return load_script(src).then(function () { mark_time('load: ' + src); });
-    }));
-
-    if (typeof OFFSETS === 'undefined' || OFFSETS.firmware !== FW_VERSION)
-      throw new Error('Offsets mismatch: ' + FW_VERSION);
-    if (typeof GEOMETRY === 'undefined' || GEOMETRY.firmware !== FW_VERSION)
-      throw new Error('Calibration mismatch: ' + FW_VERSION);
-
-    mark_time('scripts loaded');
-    NOVA.set_progress(20);
-
-    var result = await fontranges_main();
-    mark_time('chain returned');
-
-    if (!result.ok) {
-      logger.error('verdict: ' + result.verdict);
-      golden_run_finish('failed', result.verdict);
-      NOVA.phase_end('exploit', false);
-      NOVA.set_status('فشل — ' + result.verdict, 'err');
-      return;
-    }
-
-    var exploit_ms = NOVA.phase_end('exploit', true);
-    logger.info('exploit: ' + exploit_ms + 'ms');
-    NOVA.set_progress(60);
-
-    // ── KERNEL PHASE (implicit — exploit includes kernel) ──
-    NOVA.phase_start('kernel');
-    NOVA.phase_end('kernel', true);
-    NOVA.set_progress(70);
-
-    show_success();
-    mark_time('exploit done');
+  var chainScripts = [
+    'src/firmware/offsets/' + FW_VERSION + '.js',
+    'src/firmware/calibration/' + FW_VERSION + '.js',
+    'src/firmware/impl.js',
+    'src/webkit/arw.js',
+    'src/native/boot.fast.min.js',
+    'src/webkit/fontranges-entry.js',
+  ];
+  for (var i = 0; i < chainScripts.length; i++) {
+    await load_script(chainScripts[i]);
+    mark_time('load: ' + chainScripts[i]);
   }
+
+  if (typeof OFFSETS === 'undefined' || OFFSETS.firmware !== FW_VERSION)
+    throw new Error('Offsets mismatch: ' + FW_VERSION);
+  if (typeof GEOMETRY === 'undefined' || GEOMETRY.firmware !== FW_VERSION)
+    throw new Error('Calibration mismatch: ' + FW_VERSION);
+
+  mark_time('scripts loaded');
+  NOVA.set_progress(20);
+
+  var result = await fontranges_main();
+  mark_time('chain returned');
+
+  if (!result.ok) {
+    logger.error('verdict: ' + result.verdict);
+    golden_run_finish('failed', result.verdict);
+    NOVA.phase_end('exploit', false);
+    NOVA.set_status('فشل — ' + result.verdict, 'err');
+    return;
+  }
+
+  var exploit_ms = NOVA.phase_end('exploit', true);
+  logger.info('exploit: ' + exploit_ms + 'ms');
+  NOVA.set_progress(60);
+
+  // ── KERNEL PHASE (implicit — exploit includes kernel) ──
+  NOVA.phase_start('kernel');
+  NOVA.phase_end('kernel', true);
+  NOVA.set_progress(70);
+
+  show_success();
+  mark_time('exploit done');
 
   // ── HANDOFF PHASE ──
   NOVA.phase_start('handoff');
@@ -413,22 +386,44 @@ async function main() {
       }
     };
 
+    var current_state = golden_state_read();
+    if (current_state && current_state.handoff_count > 0) {
+      logger.info('handoff: BLOCKED — attempt_id ' + (current_state.attempt_id || '?') + ' already sent handoff');
+      logger.info('handoff: state=WAIT_EXTERNAL_HEN — no re-handoff without ACK');
+      NOVA.set_status('WAIT_EXTERNAL_HEN — اضغط PS', 'ok');
+      NOVA.phase_end('handoff', true);
+      NOVA.set_progress(100);
+      var bar2 = document.getElementById('progress-bar');
+      if (bar2) bar2.classList.add('ok');
+      clearInterval(_nova_elapsed_timer);
+      return;
+    }
+
     await new Promise(function (resolve) { setTimeout(resolve, delay); });
     mark_time('handoff: delay elapsed (' + delay + 'ms)');
-    golden_run_finish('handoff', 'Payloads launched');
+
+    var state_before_handoff = golden_state_read() || {};
+    state_before_handoff.handoff_count = (state_before_handoff.handoff_count || 0) + 1;
+    state_before_handoff.status = 'handoff';
+    state_before_handoff.detail = 'Payloads launched';
+    state_before_handoff.updated = Date.now();
+    golden_state_write(state_before_handoff);
+
     go();
 
     var handoff_ms = NOVA.phase_end('handoff', true);
     logger.info('handoff: ' + handoff_ms + 'ms');
     NOVA.set_progress(90);
 
-    // ── HEN PHASE ──
+    // ── HEN PHASE (WAIT_EXTERNAL_HEN — no port probing, no readiness claim) ──
     NOVA.phase_start('hen');
     __nova_set_phase('hen');
-    golden_stage('complete', 'payloads sent');
+    golden_stage('complete', 'payloads sent — awaiting external HEN');
 
-    logger.info('hen_ready: لا توجد آلية تحقق مؤكدة — الحالة خارجية');
-    NOVA.set_status('تم الإرسال — اضغط PS', 'ok');
+    logger.info('hen: payload sent via elfldr — WAIT_EXTERNAL_HEN');
+    logger.info('hen: HEN_READY/FPKG_READY cannot be confirmed from browser');
+    logger.info('hen: HEN core / ShellUI / Toolbox / FPKG — all external [غير مثبت]');
+    NOVA.set_status('WAIT_EXTERNAL_HEN — اضغط PS', 'ok');
     NOVA.set_progress(100);
     var bar = document.getElementById('progress-bar');
     if (bar) bar.classList.add('ok');

@@ -4,29 +4,35 @@ All notable changes to this project will be documented in this file.
 
 ## [v2.0.0] - 2026-12-30 — NOVA v1.0
 
-### Added — Discovery & Performance
-* **Pre-exploit jailbreak detection**: Probes elfldr at `127.0.0.1:9021` BEFORE running WebKit exploit. If system is already jailbroken (e.g. after PS5 system-triggered page reload), skips the entire exploit chain and goes directly to handoff. Saves 2-3 seconds on every reload.
-* **Deep binary analysis**: Reverse-engineered `autoload.elf`, `autoload.c` (ps5-unified-autoloader source), `userland.js`, `arena.js`, and 28 probe payload files to map PS5 system capabilities.
-* **NOVA Timing Engine**: Per-phase performance measurement (init, exploit, kernel, handoff, hen) with real-time UI timeline and final timing report.
-* **Lifecycle diagnostics**: `pagehide`, `visibilitychange`, `beforeunload`, `pageshow` listeners with localStorage backup and phase tracking.
-* **Script preloading**: HTML `<link rel="preload">` tags for all chain scripts to reduce network latency.
-* **Parallel script loading**: Exploit chain scripts loaded via `Promise.all` instead of sequential.
-* **Configurable profiles**: `?safe=1` for 500ms delay, default fast mode 200ms.
+### Architecture — Reviewed against HEN-Launcher, MaxHEN, AIO-Studio, BluPoint, Kraken
+* **Exploit/HEN separation** [مؤكد]: WebKit exploit runs first, handoff sends payload to elfldr separately.
+* **No port probing for readiness**: elfldr existence at 9021 is NOT used as proof of jailbreak or HEN_READY.
+* **Handoff protection**: `attempt_id` + `handoff_count` guard prevents duplicate handoff on reload.
+* **Reload → RECOVERY only**: Any reload after handoff enters WAIT_EXTERNAL_HEN. No re-exploit, no re-handoff.
+* **Sequential script loading**: Exploit chain in dependency order, not `Promise.all`.
 
-### Discovered — PS5 System
-* `autoload.txt` config system at `/data/ps5_autoloader/autoload.txt` — sequences multiple payloads with configurable delays.
-* `return_home_after_success()` in payload manager — explains PS5 browser close after payload completion.
-* elfldr HTTP interface at `127.0.0.1:9021/?uri=` — remote ELF loading via URL.
-* `/dev/klog` readable from userland — kernel log access including PS button events.
-* Full userland API (file I/O, dlsym, load_prx, sysctl) in unstaged `userland.js` + `arena.js`.
-* PS5 browser process name: `SceNKWebProcess`.
-* 20+ internal .sprx modules loaded by autoloader including TEE client, Shell UI, JS compiler.
+### Discovered — PS5 System (classified)
+* `autoload.txt` at `/data/ps5_autoloader/autoload.txt` [مؤكد — string in binary]
+* `handle_browser_app()` at vaddr 0x0ffb [مؤكد — NOP'd]
+* `SceNKWebProcess` [مؤكد — string in binary]
+* `return_home_after_success()` [غير مثبت — in ps5-payload-manager source ONLY, NOT in our autoload.elf]
+* elfldr HTTP `127.0.0.1:9021/?uri=` [مؤكد — used by probe757]
+* `/dev/klog` readable from userland [تجريبي — requires sandbox escape]
+* Userland API (file I/O, dlsym, load_prx) [تجريبي — UNSTAGED in build]
+* MaxHEN lifecycle: bootstrapper → util → daemon → ShellUI → WebUI [مرجع هندسي]
+* HEN-Launcher delays: !20000 → !10000/!5000 [مرجع هندسي]
+* BluPoint browserless via DHCPv6 RCE [مرجع هندسي — different path]
+
+### Added
+* **NOVA Timing Engine**: Per-phase measurement with final report.
+* **Lifecycle diagnostics**: pagehide/visibilitychange/beforeunload/pageshow with localStorage.
+* **Script preloading**: `<link rel="preload">` for chain scripts.
+* **Configurable profiles**: `?safe=1` (500ms) vs default fast (200ms).
 
 ### Changed
 * **Independent identity**: NOVA uses Title ID `NOVA00001` and port `18186`.
-* Modern dark UI with blue accent, RTL Arabic layout, 5-phase timeline, console log.
-* Duplicate run protection with sessionStorage TTL.
-* Recovery path for completed handoff sessions.
+* Modern dark UI with blue accent, RTL Arabic, 5-phase timeline.
+* Duplicate run protection with sessionStorage TTL + attempt_id.
 
 ## [v1.1.0] - 2026-12-30 — AURORA v1.1
 
