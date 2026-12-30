@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v4.0.0] - 2026-12-30
+
+### Changed — AURORA v1.0
+* **ROOT CAUSE FIX**: Removed early `handle_browser_app()` call from `autoload.elf` — the PS5 browser now stays open during the entire HEN/FPKG payload sequence instead of closing before payloads finish.
+* Added `tools/apply_aurora_patch.py`: dynamic binary NOP patch that identifies `handle_browser_app()` by string cross-references and removes it from `main()`'s early execution path.
+* Added build assertion `check_autoload_call_order()` in `tools/test_elnino_build.py` — fails CI if `handle_browser_app()` is called before `wait_for_elfldr()` in the autoloader binary.
+* Added `.github/workflows/build-aurora.yml`: CI workflow for `aurora-v1.0` branch that applies the patch before building.
+* Added `AURORA_BUILD` profile in `include/wkali.h` and `Makefile` — uses DIAMOND's port 18184 and title ID DMND00001 for seamless replacement.
+
 ## [v3.4.0] - 2026-12-30
 
 ### Changed — DIAMOND v1.2

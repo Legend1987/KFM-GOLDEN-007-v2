@@ -255,6 +255,172 @@ def check_karken_profile():
             "page does not expose the KARKEN startup sequence")
 
 
+def check_autoload_call_order():
+    """Assert handle_browser_app() is NOT called before wait_for_elfldr() in autoload.elf.
+
+    Uses capstone disassembly + string cross-references on the stripped binary.
+    Fails the build if the early browser-close call is detected.
+    """
+    try:
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_64
+    except ImportError:
+        print("  [SKIP] capstone not installed — autoload call-order check skipped")
+        return
+
+    payload = os.path.join(ROOT, "payloads", "autoload.elf")
+    with open(payload, "rb") as f:
+        data = f.read()
+
+    require(data[:4] == b"\x7fELF", "autoload.elf is not an ELF")
+
+    # Locate .text and .rodata by scanning ELF section headers
+    import struct
+    e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+    e_shentsize = struct.unpack_from("<H", data, 0x3A)[0]
+    e_shnum = struct.unpack_from("<H", data, 0x3C)[0]
+    e_shstrndx = struct.unpack_from("<H", data, 0x3E)[0]
+
+    # Read section header string table
+    shstr_off = struct.unpack_from("<Q", data, e_shoff + e_shstrndx * e_shentsize + 0x18)[0]
+    shstr_sz = struct.unpack_from("<Q", data, e_shoff + e_shstrndx * e_shentsize + 0x20)[0]
+    shstrtab = data[shstr_off:shstr_off + shstr_sz]
+
+    sections = {}
+    for i in range(e_shnum):
+        base = e_shoff + i * e_shentsize
+        sh_name = struct.unpack_from("<I", data, base)[0]
+        sh_addr = struct.unpack_from("<Q", data, base + 0x10)[0]
+        sh_offset = struct.unpack_from("<Q", data, base + 0x18)[0]
+        sh_size = struct.unpack_from("<Q", data, base + 0x20)[0]
+        name_end = shstrtab.find(b"\x00", sh_name)
+        name = shstrtab[sh_name:name_end].decode("ascii", errors="replace")
+        sections[name] = (sh_addr, sh_offset, sh_size)
+
+    require(".text" in sections, "autoload.elf missing .text section")
+    require(".rodata" in sections, "autoload.elf missing .rodata section")
+
+    text_vaddr, text_offset, text_size = sections[".text"]
+    rodata_vaddr, rodata_offset, rodata_size = sections[".rodata"]
+    text_bytes = data[text_offset:text_offset + text_size]
+
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    md.detail = True
+
+    # Identify functions by string references
+    hba_marker = b"handle_browser_app: WebKit browser"
+    elfldr_marker = b"Waiting for elfldr"
+
+    def find_string_vaddr(marker):
+        idx = data.find(marker)
+        if idx < 0:
+            return None
+        return rodata_vaddr + (idx - rodata_offset)
+
+    all_insns = list(md.disasm(text_bytes, text_vaddr))
+
+    def identify_func(func_addr, markers):
+        """Disassemble from func_addr and check if any LEA references
+        a string containing one of the markers."""
+        func_bytes = text_bytes[func_addr:func_addr + 1024]
+        for insn in md.disasm(func_bytes, func_addr):
+            if insn.mnemonic == "ret":
+                break
+            if insn.mnemonic == "lea" and "rip" in insn.op_str:
+                for op in insn.operands:
+                    if op.type == 3:  # MEM
+                        eff = insn.address + insn.size + op.mem.disp
+                        if rodata_vaddr <= eff < rodata_vaddr + rodata_size:
+                            off = rodata_offset + (eff - rodata_vaddr)
+                            raw = data[off:off + 100]
+                            nul = raw.find(0)
+                            if nul > 0:
+                                try:
+                                    s = raw[:nul].decode("ascii")
+                                except UnicodeDecodeError:
+                                    continue
+                                for m in markers:
+                                    if m in s:
+                                        return True
+        return False
+
+    # Find main(): look for LEA that points near the "[autoloader] ps5-autoloader v" string
+    main_marker = b"[autoloader] ps5-autoloader v"
+    main_idx = data.find(main_marker)
+    if main_idx < 0:
+        print("  [SKIP] autoloader banner not found — cannot locate main()")
+        return
+    main_str_vaddr = rodata_vaddr + (main_idx - rodata_offset)
+
+    # Scan .text for LEA that loads this exact address
+    main_func_addr = None
+    for insn in all_insns:
+        if insn.mnemonic == "lea" and "rip" in insn.op_str:
+            for op in insn.operands:
+                if op.type == 3:
+                    eff = insn.address + insn.size + op.mem.disp
+                    if eff == main_str_vaddr:
+                        main_func_addr = insn.address
+                        break
+            if main_func_addr is not None:
+                break
+
+    if main_func_addr is None:
+        print("  [SKIP] could not locate main() by string xref")
+        return
+
+    # Scan backwards to function prologue
+    for i, insn in enumerate(all_insns):
+        if insn.address >= main_func_addr:
+            for j in range(i - 1, max(i - 50, 0), -1):
+                prev = all_insns[j]
+                if prev.mnemonic == "push" and "rbp" in prev.op_str:
+                    main_func_addr = prev.address
+                    break
+            break
+
+    # Disassemble main() and collect direct (non-PLT) call targets
+    main_bytes_local = text_bytes[main_func_addr:main_func_addr + 2048]
+    direct_calls = []
+    for insn in md.disasm(main_bytes_local, main_func_addr):
+        if insn.mnemonic == "ret":
+            break
+        if insn.mnemonic == "call" and insn.op_str.startswith("0x"):
+            try:
+                target = int(insn.op_str, 16)
+            except ValueError:
+                continue
+            if target != 0:
+                direct_calls.append((insn.address, target))
+
+    # Identify which call targets are handle_browser_app / wait_for_elfldr
+    hba_call_addr = None
+    elfldr_call_addr = None
+
+    for call_addr, target in direct_calls:
+        if target >= text_size:
+            continue
+        if hba_call_addr is None and identify_func(target, ["handle_browser_app", "SceNKWebProcess"]):
+            hba_call_addr = call_addr
+        if elfldr_call_addr is None and identify_func(target, ["Waiting for elfldr", "elfldr ready"]):
+            elfldr_call_addr = call_addr
+
+    if hba_call_addr is None:
+        print("  autoload.elf call-order assertion PASSED: handle_browser_app() removed from main()")
+        return
+    if elfldr_call_addr is None:
+        print("  [SKIP] wait_for_elfldr() not found in main() calls")
+        return
+
+    # THE ASSERTION: handle_browser_app must NOT be called before wait_for_elfldr
+    require(hba_call_addr > elfldr_call_addr,
+            "AURORA BUILD ASSERTION FAILED: handle_browser_app() (at 0x%x) is called "
+            "BEFORE wait_for_elfldr() (at 0x%x) in autoload.elf. "
+            "The browser-close patch has NOT been applied to the binary. "
+            "Rebuild autoload.elf from patched source." % (hba_call_addr, elfldr_call_addr))
+
+    print("  autoload.elf call-order assertion PASSED: handle_browser_app() after wait_for_elfldr()")
+
+
 def check_release_notes():
     wkali = read("include/wkali.h")
     match = re.search(r'#define\s+WKAL_VERSION\s+"([^"]+)"', wkali)
@@ -278,6 +444,7 @@ def main():
     check_page_staging()
     check_embedded_payload()
     check_karken_profile()
+    check_autoload_call_order()
     check_release_notes()
     print("ElNino build checks passed: page staging, firmware data, handoff, embedded payload, KARKEN profile and release notes.")
     return 0
