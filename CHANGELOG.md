@@ -2,9 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [v4.0.0] - 2026-12-30
+## [v1.0.0] - 2026-12-30 — AURORA v1.0
 
-### Changed — AURORA v1.0
+### Changed
 * **ROOT CAUSE FIX**: Removed early `handle_browser_app()` call from `autoload.elf` — the PS5 browser now stays open during the entire HEN/FPKG payload sequence instead of closing before payloads finish.
 * Added `tools/apply_aurora_patch.py`: dynamic binary NOP patch that identifies `handle_browser_app()` by string cross-references and removes it from `main()`'s early execution path.
 * Added build assertion `check_autoload_call_order()` in `tools/test_elnino_build.py` — fails CI if `handle_browser_app()` is called before `wait_for_elfldr()` in the autoloader binary.
