@@ -113,12 +113,12 @@ static int write_karken_profile(void) {
     static const char config_dir[] = "/data/ps5_autoloader";
     static const char config_path[] = "/data/ps5_autoloader/autoload.txt";
     static const char config[] =
-        "# GOLDEN v3.4 DIAMOND TURBO KARKEN profile\n"
+        "# GOLDEN v3.5.0 FASTHEN KARKEN profile\n"
         "/data/golden/karken/kstuff-14.00.elf\n"
-        "!1000\n"
+        "!0\n"
         "/data/golden/karken/bootstrapper-14.00.elf\n";
     static const char manifest[] =
-        "{\"profile\":\"KARKEN-14.00-DIAMOND\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
+        "{\"profile\":\"KARKEN-14.00-FASTHEN\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
 
     if (mkdir(karken_dir, 0755) != 0 && errno != EEXIST) return -1;
     if (mkdir(config_dir, 0755) != 0 && errno != EEXIST) return -1;

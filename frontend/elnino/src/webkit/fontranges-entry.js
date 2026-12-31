@@ -1,7 +1,7 @@
 //#region FontRanges native entry
-// Reads for locate_stage + the 64 KiB GOT scan + the native pivot/syscall setup
-// consume more than the old 160 P45 cycles; 256 leaves headroom without tripling canvas count.
-const FR_MAX_CYCLES = 256;
+// v3.5.0: reduced from 256 to 96 for FASTHEN. Each cycle performs a heap
+// redirect and a text-measure; 96 leaves ample headroom for the GOT scan.
+const FR_MAX_CYCLES = 96;
 // Per-firmware constants. The 14.00 values were measured on a retail 14.00
 // console (2026-12-22) relative to the module base leaked by the corrupted
 // object's vtable; that base was cross-confirmed by two independent
