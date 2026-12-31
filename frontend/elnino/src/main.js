@@ -359,7 +359,7 @@ async function main() {
     const dest = 'http://127.0.0.1:9021/?uri=' + encodeURIComponent(payloadUrl);
     logger.info('');
     logger.info('=== Debug enabled — starting KARKEN HEN profile ===');
-    logger.info('KARKEN sequence: kstuff -> 1000ms -> bootstrapper');
+    logger.info('KARKEN sequence: kstuff -> 0ms -> bootstrapper');
     logger.info(`via elfldr: ${dest}`);
     set_status('Starting KARKEN HEN...');
     golden_stage('elfldr');

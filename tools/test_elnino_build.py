@@ -238,7 +238,7 @@ def check_karken_profile():
         "/data/ps5_autoloader",
         "kstuff-14.00.elf",
         "bootstrapper-14.00.elf",
-        "!1000",
+        "!0",
         "write_karken_profile",
         "manifest.json",
         ".tmp",
@@ -247,7 +247,7 @@ def check_karken_profile():
 
     page = read("frontend/elnino/src/main.js")
     require("Starting KARKEN HEN" in page and
-            "kstuff -> 1000ms -> bootstrapper" in page,
+            "kstuff -> 0ms -> bootstrapper" in page,
             "page does not expose the KARKEN startup sequence")
 
 
