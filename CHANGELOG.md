@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v3.4.0] - 2026-12-31 — DIAMOND TURBO (faster)
+
+### Changed
+* KARKEN autoload profile: `!3000` → `!1000` delay between kstuff and bootstrapper.
+* Exploit-to-handoff delay: 500 ms → 200 ms when `?diamond=turbo`.
+* GPU DMA wait: 250 ms → 125 ms when `?diamond=turbo`.
+* Homescreen pointer page: up to 8 retries with exponential backoff (was 2) so the app starts reliably after reboot.
+* FontRanges stage delays: `fryield`/`frdelay` lowered for turbo mode.
+
 ## [v3.3.0] - 2026-12-31 — DIAMOND SPEED MODE
 
 ### Added
