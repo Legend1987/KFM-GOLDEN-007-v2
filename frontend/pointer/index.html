@@ -23,30 +23,29 @@
   }
 
   var attempts = 0;
+  var maxAttempts = 8;
+  var retryDelay = 300;
   function loadMarker() {
     attempts++;
     return fetch(base + '__complete__', { cache: 'no-store' }).then(function (r) { return r.text(); });
   }
-  loadMarker().then(function (marker) {
-    if (marker.trim() !== version) throw new Error('Cache incomplete');
-    var target = base + 'index.html';
-    if (fwArg) target += '?fw=' + encodeURIComponent(fwArg);
-    location.replace(target);
-  }).catch(function () {
-    if (attempts < 2) {
-      document.getElementById('status').textContent = 'Waking GOLDEN cache…';
-      setTimeout(function () {
-        loadMarker().then(function (marker) {
-          if (marker.trim() !== version) throw new Error('Cache incomplete');
-          location.replace(base + 'index.html');
-        }).catch(function () {
-          document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
-        });
-      }, 800);
-    } else {
-      document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
-    }
-  });
+  function tryLoad() {
+    loadMarker().then(function (marker) {
+      if (marker.trim() !== version) throw new Error('Cache incomplete');
+      var target = base + 'index.html';
+      if (fwArg) target += '?fw=' + encodeURIComponent(fwArg);
+      location.replace(target);
+    }).catch(function () {
+      if (attempts < maxAttempts) {
+        document.getElementById('status').textContent = 'Waking GOLDEN cache… (attempt ' + attempts + '/' + maxAttempts + ')';
+        setTimeout(tryLoad, retryDelay);
+        retryDelay = Math.min(retryDelay * 1.3, 1500);
+      } else {
+        document.getElementById('status').textContent = 'Cache incomplete. Run the installer again.';
+      }
+    });
+  }
+  tryLoad();
 })();
 </script>
 </body>

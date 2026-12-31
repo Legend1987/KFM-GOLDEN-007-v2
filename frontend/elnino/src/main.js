@@ -106,6 +106,19 @@ function golden_run_finish(status, detail) {
   golden_state_write(state);
 }
 
+// DIAMOND: speed preset mirror (same values as boot.fast.js / fontranges-entry.js)
+// so the handoff delay can follow the selected mode.
+const DIAMOND_MODE = (function () {
+  try {
+    const q = window.location.search || '';
+    const m = /[?&]diamond=(safe|fast|turbo)/.exec(q);
+    if (m) return m[1];
+    if (/[?&]turbo=1\b/.test(q)) return 'turbo';
+    if (/[?&]fast=1\b/.test(q)) return 'fast';
+    return 'safe';
+  } catch (e) { return 'safe'; }
+})();
+
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
 // was loaded from, so all dependencies resolve next to the cached page.
 const CHAIN_BASE = (function () {
@@ -333,9 +346,11 @@ async function main() {
       set_status('Jailbroken (autoload skipped)');
       return;
     }
+    // DIAMOND TURBO: shorten the handoff delay when a speed preset is active.
     const delayRaw = params.get('autoloaddelay') || params.get('plddelay') || '';
     const delayMatch = /^(\d+)$/.exec(delayRaw);
-    const delay = delayMatch ? Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 500;
+    const presetDelay = DIAMOND_MODE === 'turbo' ? 200 : (DIAMOND_MODE === 'fast' ? 300 : 500);
+    const delay = delayMatch ? Math.max(0, Math.min(60000, Number(delayMatch[1]))) : presetDelay;
     // The installer writes the bundled unified autoloader and KARKEN profile
     // to internal storage, so handoff is fully offline.
     // elfldr's ?uri= endpoint accepts file:/ paths.

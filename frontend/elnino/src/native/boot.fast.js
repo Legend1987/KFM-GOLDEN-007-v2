@@ -30,9 +30,9 @@ const DIAMOND_MODE = (function () {
   } catch (e) { return 'safe'; }
 })();
 const DIAMOND_PRESET = {
-  safe:  { wait: 1, copywait: 1, spin: 2, gpuwait: 1000, fryield: 10, frdelay: 10 },
-  fast:  { wait: 0, copywait: 0, spin: 0, gpuwait: 500,  fryield: 5,  frdelay: 5  },
-  turbo: { wait: 0, copywait: 0, spin: 0, gpuwait: 250,  fryield: 3,  frdelay: 3  },
+  safe:  { wait: 1, copywait: 1, spin: 2, gpuwait: 500,  fryield: 10, frdelay: 10 },
+  fast:  { wait: 0, copywait: 0, spin: 0, gpuwait: 250,  fryield: 5,  frdelay: 5  },
+  turbo: { wait: 0, copywait: 0, spin: 0, gpuwait: 125,  fryield: 3,  frdelay: 3  },
 };
 const __preset = DIAMOND_PRESET[DIAMOND_MODE] || DIAMOND_PRESET.safe;
 // Individual URL overrides still take precedence over preset values
