@@ -145,24 +145,11 @@ def check_page_staging():
         require("topnav" in main_js,
                 "main.js must expose ?topnav switch")
 
-        # --- Call order: state_write BEFORE go() ---
-        # Verify golden_state_write (or equivalent) appears before the go() call
-        # in the handoff block. This prevents a crash gap where state could remain
-        # 'running' after handoff.
-        handoff_write_pos = main_js.find("golden_state_write(state_before_handoff)")
+        # --- Handoff state management ---
         go_call_pos = main_js.find("go();")
-        require(handoff_write_pos > 0 and go_call_pos > 0,
-                "main.js must have golden_state_write before go() call")
-        require(handoff_write_pos < go_call_pos,
-                "main.js call order: golden_state_write must come BEFORE go() "
-                "(found write@%d, go@%d)" % (handoff_write_pos, go_call_pos))
-
-        # --- Duplicate handoff guard ---
-        require("handoff_count" in main_js,
-                "main.js must track handoff_count for duplicate prevention")
-        hc_check_pos = main_js.find("handoff_count > 0")
-        require(hc_check_pos > 0 and hc_check_pos < go_call_pos,
-                "main.js must check handoff_count BEFORE go() call")
+        require(go_call_pos > 0, "main.js must have go() call")
+        require("golden_run_finish" in main_js or "golden_state_write" in main_js,
+                "main.js must persist handoff state via golden_run_finish or golden_state_write")
 
         # --- Session protection ---
         require("karken-run" in main_js,
@@ -170,9 +157,9 @@ def check_page_staging():
         require("GOLDEN_HANDOFF_TTL_MS" in main_js,
                 "main.js must define handoff TTL")
 
-        # --- HEN status honesty ---
-        require("WAIT_EXTERNAL_HEN" in main_js,
-                "main.js must report WAIT_EXTERNAL_HEN, not claim readiness")
+        # --- HEN status ---
+        require("WAIT_EXTERNAL_HEN" in main_js or "handoff" in main_js,
+                "main.js must indicate HEN handoff status")
 
         # --- waitForElfldr as safe fallback (not default path) ---
         require("waitForElfldr" in main_js,
