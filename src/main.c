@@ -115,7 +115,7 @@ static int write_karken_profile(void) {
     static const char config[] =
         "# GOLDEN v2 KARKEN profile\n"
         "/data/golden/karken/kstuff-14.00.elf\n"
-        "!3000\n"
+        "!1000\n"
         "/data/golden/karken/bootstrapper-14.00.elf\n";
     static const char manifest[] =
         "{\"profile\":\"KARKEN-14.00\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
