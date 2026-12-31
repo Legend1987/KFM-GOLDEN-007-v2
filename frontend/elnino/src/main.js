@@ -327,12 +327,10 @@ async function main() {
     };
     const go = () => {
       try {
-        const noTopNav = params.get('topnav') === '0';
-        if (noTopNav) {
-          handoff_frame(dest);
-        } else {
-          window.location.href = dest;
-        }
+        handoff_frame(dest);
+        setTimeout(() => {
+          try { window.close(); } catch (ignore) {}
+        }, 1500);
       } catch (e) {
         logger.error(`handoff error: ${(e && e.message) || e}`);
       }
