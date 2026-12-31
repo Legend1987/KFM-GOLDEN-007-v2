@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v3.3.0] - 2026-12-31 — DIAMOND SPEED MODE
+
+### Added
+* `?diamond=safe|fast|turbo` speed presets (and `?fast=1` / `?turbo=1` shorthands) that reduce per-stage waits in the FontRanges and kernel chain.
+* `safe`: v1.0.6 proven defaults (1 ms waits, 1000 ms GPU wait, 10 ms yields) — default for stability.
+* `fast`: 0 ms waits where possible, 500 ms GPU wait, 5 ms yields/fdelays.
+* `turbo`: 0 ms everywhere except a 250 ms GPU DMA wait, 3 ms yields/fdelays.
+* Automatic retry (up to 2 attempts, 2 s apart) after exploit failure; disable with `?noretry=1`.
+* ETA indicator under the progress bar estimating remaining time from stage progress.
+* DIAMOND mode displayed under the brand with a colour per mode (safe=cyan, fast=gold, turbo=red).
+
+### Changed
+* Individual overrides (`?wait=`, `?gpuwait=`, `?fryield=`, `?frdelay=`, …) still take precedence over presets.
+
 ## [v3.2.0] - 2026-12-28
 
 ### Changed
