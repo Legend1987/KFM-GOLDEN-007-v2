@@ -137,13 +137,13 @@ def check_page_staging():
         ):
             require(expected in main_js, "main.js payload contract is missing: " + expected)
 
-        # --- Handoff mechanism: iframe OR top-navigation ---
+        # --- Handoff mechanism: iframe + window.close ---
         require("golden-handoff-frame" in main_js,
                 "main.js must have iframe handoff (golden-handoff-frame)")
-        require("window.location.href = dest" in main_js,
-                "main.js must have top-navigation fallback")
-        require("topnav" in main_js,
-                "main.js must expose ?topnav switch")
+        require("handoff_frame(dest)" in main_js,
+                "main.js must call handoff_frame for elfldr handoff")
+        require("window.close()" in main_js,
+                "main.js must close window after handoff")
 
         # --- Handoff state management ---
         go_call_pos = main_js.find("go();")
