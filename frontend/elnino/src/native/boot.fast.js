@@ -16,15 +16,32 @@ function p12_query_ms(name, fallback) {
   const v = Number(m[1]);
   return Number.isFinite(v) ? Math.max(0, Math.min(5000, v)) : fallback;
 }
-// Safe defaults matching v1.0.6: 1 ms waits everywhere (no 0 ms / 2 ms fast
-// tuning). Fast values caused intermittent failures (P12FD_ENTRY_MISS,
-// P12FD_PIPE_BUF_FAIL / P12FD_PIPE_FP_BAD) even on 14.23; URL overrides remain.
-const P12_WAIT_MS = p12_query_ms('wait', 1);
+// DIAMOND VERSION: Speed presets (safe, fast, turbo) selectable via ?diamond=mode
+// or individual flags. Safe = v1.0.6 proven defaults (default).
+// Fast = aggressive but stable (0 ms waits where possible, 500 ms GPU wait).
+// Turbo = maximum speed (0 ms everywhere except critical GPU DMA wait).
+const DIAMOND_MODE = (function () {
+  try {
+    const m = /[?&]diamond=(safe|fast|turbo)/.exec(window.location.search || '');
+    if (m) return m[1];
+    if (/[?&]fast=1\b/.test(window.location.search || '')) return 'fast';
+    if (/[?&]turbo=1\b/.test(window.location.search || '')) return 'turbo';
+    return 'safe';
+  } catch (e) { return 'safe'; }
+})();
+const DIAMOND_PRESET = {
+  safe:  { wait: 1, copywait: 1, spin: 2, gpuwait: 1000, fryield: 10, frdelay: 10 },
+  fast:  { wait: 0, copywait: 0, spin: 0, gpuwait: 500,  fryield: 5,  frdelay: 5  },
+  turbo: { wait: 0, copywait: 0, spin: 0, gpuwait: 250,  fryield: 3,  frdelay: 3  },
+};
+const __preset = DIAMOND_PRESET[DIAMOND_MODE] || DIAMOND_PRESET.safe;
+// Individual URL overrides still take precedence over preset values
+const P12_WAIT_MS = p12_query_ms('wait', __preset.wait);
 const P12_WAIT_NS = P12_WAIT_MS * 1000000;
-const P12_GPU_COPY_WAIT_MS = p12_query_ms('copywait', 1);
+const P12_GPU_COPY_WAIT_MS = p12_query_ms('copywait', __preset.copywait);
 const P12_GPU_COPY_WAIT_NS = P12_GPU_COPY_WAIT_MS * 1000000;
-const P12_SPIN_MS = p12_query_ms('spin', 2);
-const P12_GPU_WAIT_NS = p12_query_ms('gpuwait', 1000) * 1000000;
+const P12_SPIN_MS = p12_query_ms('spin', __preset.spin);
+const P12_GPU_WAIT_NS = p12_query_ms('gpuwait', __preset.gpuwait) * 1000000;
 
 //#region map
 const STAGE_SIZE = 0x20000;

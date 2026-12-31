@@ -89,6 +89,11 @@ h1 {
 }
 .fw-detect.fw-ok { color: var(--cyan); }
 .fw-detect.fw-bad { color: #ff6b6b; }
+.diamond-mode { margin: 0.2rem 0 0; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.4px; color: #ffaa00; }
+.diamond-mode.diamond-turbo { color: #ff4757; }
+.diamond-mode.diamond-fast { color: #ffd700; }
+.diamond-mode.diamond-safe { color: var(--cyan); }
+.progress-eta { margin-top: 0.25rem; text-align: right; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
 
 .console {
   display: flex;

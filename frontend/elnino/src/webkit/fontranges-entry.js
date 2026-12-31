@@ -209,29 +209,41 @@ function fr_sync_write_pair(addrLo, addrHi, from, to, label) {
   fr_sync_cycle({ from, to, targetLo: addrLo, targetHi: addrHi, label });
 }
 
-// Yield delay after an async redirect. The earlier 10 ms default (v1.0.6) is
-// restored for every firmware: the faster 3 ms tuning caused intermittent
-// failures, so fast values are opt-in through the URL only.
-//   ?fryield=<ms>  (default 10)
+// DIAMOND VERSION: Speed presets for FontRanges delays.
+//   ?diamond=safe|fast|turbo or ?fast=1 / ?turbo=1 selects a preset.
+//   ?fryield=<ms> / ?frdelay=<ms> still override individually.
+const DIAMOND_FR_PRESET = (function () {
+  try {
+    const q = window.location.search || '';
+    const m = /[?&]diamond=(safe|fast|turbo)/.exec(q);
+    let mode = m ? m[1] : (/[?&]turbo=1\b/.test(q) ? 'turbo' : (/[?&]fast=1\b/.test(q) ? 'fast' : 'safe'));
+    if (mode === 'fast') return { fryield: 5, frdelay: 5 };
+    if (mode === 'turbo') return { fryield: 3, frdelay: 3 };
+    return { fryield: 10, frdelay: 10 };
+  } catch (e) { return { fryield: 10, frdelay: 10 }; }
+})();
+// Yield delay after an async redirect.
 const FR_YIELD_MS = (function () {
   try {
     const m = /[?&]fryield=(\d+)/.exec(window.location.search || '');
-    if (!m) return 10;
-    const v = Number(m[1]);
-    return Number.isFinite(v) ? Math.max(0, Math.min(500, v)) : 10;
+    if (m) {
+      const v = Number(m[1]);
+      return Number.isFinite(v) ? Math.max(0, Math.min(500, v)) : DIAMOND_FR_PRESET.fryield;
+    }
+    return DIAMOND_FR_PRESET.fryield;
   } catch (e) {
     return 10;
   }
 })();
-
-// Stage delay: 10 ms (v1.0.6-safe) is the default; lower it only via the URL.
-//   ?frdelay=<ms> / ?frstagedelay=<ms>  (default 10)
+// Stage delay between FontRanges cycles.
 const FR_STAGE_DELAY_MS = (function () {
   try {
     const m = /[?&]fr(?:stage)?delay=(\d+)/.exec(window.location.search || '');
-    if (!m) return 10;
-    const v = Number(m[1]);
-    return Number.isFinite(v) ? Math.max(0, Math.min(500, v)) : 10;
+    if (m) {
+      const v = Number(m[1]);
+      return Number.isFinite(v) ? Math.max(0, Math.min(500, v)) : DIAMOND_FR_PRESET.frdelay;
+    }
+    return DIAMOND_FR_PRESET.frdelay;
   } catch (e) {
     return 10;
   }

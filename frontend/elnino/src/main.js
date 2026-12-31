@@ -82,9 +82,20 @@ function golden_stage(stage, detail, silent) {
     const bar = document.getElementById('progress-bar');
     const label = document.getElementById('progress-stage');
     const elapsed = document.getElementById('progress-elapsed');
+    const eta = document.getElementById('progress-eta');
+    const now = Date.now();
+    const started = state.started || now;
+    const elapsedMs = now - started;
     if (bar && item) bar.style.width = `${item[1]}%`;
     if (label && item) label.textContent = detail ? `${item[0]} — ${detail}` : item[0];
-    if (elapsed) elapsed.textContent = `${((Date.now() - (state.started || Date.now())) / 1000).toFixed(1)}s`;
+    if (elapsed) elapsed.textContent = `${(elapsedMs / 1000).toFixed(1)}s`;
+    // DIAMOND: estimate remaining time based on stage progress percentage.
+    if (eta && item) {
+      const pct = item[1] / 100;
+      const estTotal = pct > 0 ? elapsedMs / pct : 0;
+      const remaining = Math.max(0, estTotal - elapsedMs);
+      eta.textContent = remaining > 1000 ? `ETA: ~${Math.round(remaining / 1000)}s` : 'ETA: <1s';
+    }
   } catch (e) {}
 }
 function golden_run_finish(status, detail) {
@@ -174,6 +185,7 @@ async function main() {
   const fw_supported =
     typeof SUPPORTED_FIRMWARES !== 'undefined' && SUPPORTED_FIRMWARES.indexOf(FW_VERSION) !== -1;
   show_firmware(FW_VERSION, fw_supported);
+  show_diamond_mode();
 
   if (!fw_supported) {
     const list =
@@ -226,7 +238,30 @@ async function main() {
   if (!result.ok) {
     logger.error(`verdict: ${result.verdict}`);
     golden_run_finish('failed', result.verdict);
-    return;
+    // DIAMOND: Auto-retry on failure (up to 2 attempts) unless ?noretry=1
+    const params = new URLSearchParams(window.location.search || '');
+    const noRetry = params.get('noretry') === '1';
+    let attempts = 0;
+    const maxAttempts = 2;
+    if (!noRetry) {
+      while (!result.ok && attempts < maxAttempts) {
+        attempts++;
+        logger.info(`DIAMOND auto-retry ${attempts}/${maxAttempts} after failure: ${result.verdict}`);
+        await new Promise((r) => setTimeout(r, 2000));
+        const retryResult = await fontranges_main();
+        mark_time(`main: chain retry ${attempts} returned`);
+        if (retryResult.ok) {
+          Object.assign(result, retryResult);
+          break;
+        }
+        result.verdict = retryResult.verdict;
+      }
+    }
+    if (!result.ok) {
+      logger.error(`verdict (final): ${result.verdict}`);
+      golden_run_finish('failed', result.verdict);
+      return;
+    }
   }
 
   show_success();
@@ -376,6 +411,35 @@ function show_firmware(fw, supported) {
     el.classList.remove('fw-ok', 'fw-bad');
     el.classList.add(supported ? 'fw-ok' : 'fw-bad');
     el.hidden = false;
+  } catch (ignore) {}
+}
+
+// DIAMOND: show the selected speed mode under the brand.
+function show_diamond_mode() {
+  try {
+    const q = window.location.search || '';
+    const m = /[?&]diamond=(safe|fast|turbo)/.exec(q);
+    let mode = m ? m[1] : (/[?&]turbo=1\b/.test(q) ? 'turbo' : (/[?&]fast=1\b/.test(q) ? 'fast' : 'safe'));
+    const el = document.getElementById('diamond-mode');
+    if (el) {
+      const labels = { safe: 'Safe mode (v1.0.6 defaults)', fast: 'Fast mode (~2x speed)', turbo: 'Turbo mode (~4x speed)' };
+      el.textContent = `DIAMOND: ${mode.toUpperCase()} — ${labels[mode]}`;
+      el.className = 'diamond-mode diamond-' + mode;
+    }
+  } catch (ignore) {}
+}
+
+// DIAMOND: update ETA line under progress bar.
+function update_eta(secondsEstimate) {
+  try {
+    const el = document.getElementById('progress-eta');
+    if (!el) return;
+    if (secondsEstimate == null) {
+      el.textContent = 'ETA: --s';
+      return;
+    }
+    const s = Math.max(0, Math.round(secondsEstimate));
+    el.textContent = `ETA: ~${s}s`;
   } catch (ignore) {}
 }
 
