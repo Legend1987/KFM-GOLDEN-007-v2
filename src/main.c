@@ -133,7 +133,7 @@ static int write_karken_profile(void) {
         return -1;
     if (write_text_file(config_path, config) != 0) return -1;
     if (write_text_file("/data/golden/karken/manifest.json", manifest) != 0) return -1;
-    installer_log("[KARKEN] Installed profile: kstuff -> 3000ms -> bootstrapper\n");
+    installer_log("[KARKEN] Installed profile: kstuff -> 1000ms -> bootstrapper\n");
     return 0;
 }
 
