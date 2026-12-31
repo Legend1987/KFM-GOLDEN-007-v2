@@ -237,7 +237,7 @@ def check_karken_profile():
         "/data/ps5_autoloader",
         "kstuff-14.00.elf",
         "bootstrapper-14.00.elf",
-        "!3000",
+        "!1000",
         "write_karken_profile",
         "manifest.json",
         ".tmp",
