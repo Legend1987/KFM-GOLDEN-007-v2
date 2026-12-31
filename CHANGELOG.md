@@ -1,3 +1,11 @@
+## [v3.5.0] - 2026-12-31 — FASTHEN (eliminate all delays)
+
+### Changed
+* KARKEN autoload profile: `!1000` → `!0` (no delay between kstuff and bootstrapper).
+* FontRanges cycles: 256 → 96 (faster heap walk).
+* Exploit-to-handoff delay: 200 ms → 0 ms when `?diamond=turbo`.
+* Homescreen pointer page: up to 3 retries with exponential backoff.
+
 # Changelog
 
 All notable changes to this project will be documented in this file.
