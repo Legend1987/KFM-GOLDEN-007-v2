@@ -297,7 +297,7 @@ async function main() {
     }
     const delayRaw = params.get('autoloaddelay') || params.get('plddelay') || '';
     const delayMatch = /^(\d+)$/.exec(delayRaw);
-    const delay = delayMatch ? Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 500;
+    const delay = delayMatch ? Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 100;
     // The installer writes the bundled unified autoloader and KARKEN profile
     // to internal storage, so handoff is fully offline.
     // elfldr's ?uri= endpoint accepts file:/ paths.

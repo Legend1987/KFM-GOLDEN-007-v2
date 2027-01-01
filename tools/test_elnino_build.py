@@ -126,7 +126,7 @@ def check_page_staging():
             "params.get('noautoload')",
             "params.get('nopld')",
             "params.get('autoloaddelay') || params.get('plddelay')",
-            "Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 500",
+            "Math.max(0, Math.min(60000, Number(delayMatch[1]))) : 100",
             "params.get('autoload') || defaultUrl",
             "window.location.href = dest",
             "'src/native/boot.sniper.js'",
