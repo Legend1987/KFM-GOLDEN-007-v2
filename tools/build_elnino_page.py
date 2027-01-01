@@ -43,13 +43,7 @@ REQUIRED_FILES = (
 # Present in source for development/debugging but never staged into the
 # installer: the page loads boot.fast.min.js and the boot helpers are inlined.
 UNSTAGED_FILES = (
-    "src/native/boot.fast.js",
     "src/native/boot.original.js",
-    "src/native/rop.js",
-    "src/native/call.js",
-    "src/userland.js",
-    "src/native/arena.js",
-    "src/hen_ready.js",
 )
 
 

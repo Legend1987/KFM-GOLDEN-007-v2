@@ -167,110 +167,37 @@ function to_bigint(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
   throw new TypeError('value must be a safe integer or BigInt');
 }
-function to_hex(value) {
-  return '0x' + BigInt.asUintN(64, to_bigint(value)).toString(16).padStart(16, '0');
-}
-
-const toHex = to_hex;
 //#endregion
 
 //#region abi
 const O_RDONLY = 0;
-const O_WRONLY = 1;
-const O_RDWR = 2;
-const O_CREAT = 0x200;
-const O_TRUNC = 0x400;
-const O_APPEND = 0x8;
-const O_NONBLOCK = 0x4;
-
-const PROT_READ = 0x1;
-const PROT_WRITE = 0x2;
-const PROT_EXEC = 0x4;
-const PROT_NONE = 0x0;
-const PROT_RWX = PROT_READ | PROT_WRITE | PROT_EXEC;
-const MAP_SHARED = 0x1;
-const MAP_PRIVATE = 0x2;
-const MAP_FIXED = 0x10;
-const MAP_ANONYMOUS = 0x1000;
-
-const AF_UNIX = 1;
-const AF_INET = 2;
-const AF_INET6 = 28;
-const SOCK_STREAM = 1;
-const SOCK_DGRAM = 2;
-const SOL_SOCKET = 0xffff;
-const SO_REUSEADDR = 4;
-const SO_NOSIGPIPE = 0x800;
-
-const LIBKERNEL_HANDLE = 0x2001;
-
-const STDIN_FILENO = 0;
-const STDOUT_FILENO = 1;
-const STDERR_FILENO = 2;
-
 const SYSCALL = {
-  read: 0x3,
-  write: 0x4,
   open: 0x5,
   close: 0x6,
-  unlink: 0xa,
-  chmod: 0xf,
-  getpid: 0x14,
-  setuid: 0x17,
-  getuid: 0x18,
-  recvfrom: 0x1d,
-  accept: 0x1e,
-  getsockname: 0x20,
-  kill: 0x25,
-  pipe: 0x2a,
-  ioctl: 0x36,
-  munmap: 0x49,
+  mmap: 0x1dd,
   mprotect: 0x4a,
-  dup2: 0x5a,
-  fcntl: 0x5c,
-  select: 0x5d,
-  fsync: 0x5f,
+  munmap: 0x49,
   socket: 0x61,
   connect: 0x62,
   bind: 0x68,
   setsockopt: 0x69,
   listen: 0x6a,
-  getsockopt: 0x76,
-  netgetiflist: 0x7d,
-  rename: 0x80,
+  accept: 0x1e,
+  read: 0x3,
+  write: 0x4,
   sendto: 0x85,
-  socketpair: 0x87,
-  mkdir: 0x88,
-  rmdir: 0x89,
-  stat: 0xbc,
-  fstat: 0xbd,
-  sysctl: 0xca,
+  recvfrom: 0x1d,
   nanosleep: 0xf0,
-  getdents: 0x110,
   sched_yield: 0x14b,
-  sigaction: 0x1a0,
-  thr_exit: 0x1af,
-  thr_self: 0x1b0,
-  umtx_op: 0x1c6,
-  thr_new: 0x1c7,
-  rtprio_thread: 0x1d2,
-  mmap: 0x1dd,
-  lseek: 0x1de,
-  ftruncate: 0x1e0,
-  cpuset_getaffinity: 0x1e7,
-  cpuset_setaffinity: 0x1e8,
   jitshm_create: 0x215,
   jitshm_alias: 0x216,
-  is_in_sandbox: 0x249,
   dlsym: 0x24f,
   dynlib_load_prx: 0x252,
-  dynlib_unload_prx: 0x253,
-  randomized_path: 0x25a,
+  is_in_sandbox: 0x249,
 };
 //#endregion
 
 //#region version
-const VERSION_STRING = 'Galberik Userland 1.0';
 let FW_VERSION = '';
 
 const version = {
@@ -318,9 +245,6 @@ function call(address, ...args) {
   return native_call(address, args);
 }
 
-function read_null_terminated_string(address) {
-  return read_string(address);
-}
 //#endregion
 
 //#region Native boot helpers

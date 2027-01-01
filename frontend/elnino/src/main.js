@@ -384,20 +384,6 @@ function set_status(text) {
   } catch (ignore) {}
 }
 
-// Shown once when the chain succeeds: a success banner at the bottom (the green
-// twin of the red restart banner) telling the user the jailbreak is done.
-function show_success() {
-  try {
-    const el = document.getElementById('success-banner');
-    if (el) {
-      el.textContent =
-        'Debug enabled. KARKEN payload handoff is starting — HEN confirmation follows.';
-      el.hidden = false;
-    }
-    set_status('Jailbroken');
-  } catch (ignore) {}
-}
-
 // Displayed on a reload after handoff. The exploit chain must not be restarted
 // from this page: the payload has already been given to elfldr and HEN status
 // is owned by the console-side payloads.
