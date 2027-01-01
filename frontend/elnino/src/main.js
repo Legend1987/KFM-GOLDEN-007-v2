@@ -197,7 +197,7 @@ async function main() {
     `src/firmware/calibration/${FW_VERSION}.js`,
     'src/firmware/impl.js',
     'src/webkit/arw.js',
-    'src/native/boot.fast.min.js',
+    'src/native/boot.sniper.js',
     'src/webkit/fontranges-entry.js',
   ];
   await Promise.all(
