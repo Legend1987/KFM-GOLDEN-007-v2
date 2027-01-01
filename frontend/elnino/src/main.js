@@ -79,12 +79,15 @@ function golden_stage(stage, detail, silent) {
   const item = KARKEN_STAGES[stage];
   if (silent) return;
   try {
-    const bar = document.getElementById('progress-bar');
-    const label = document.getElementById('progress-stage');
-    const elapsed = document.getElementById('progress-elapsed');
-    if (bar && item) bar.style.width = `${item[1]}%`;
-    if (label && item) label.textContent = detail ? `${item[0]} — ${detail}` : item[0];
-    if (elapsed) elapsed.textContent = `${((Date.now() - (state.started || Date.now())) / 1000).toFixed(1)}s`;
+    const CIRCUMFERENCE = 327;
+    const ring = document.getElementById('ring-fill');
+    const pctEl = document.getElementById('ring-pct');
+    const stageEl = document.getElementById('ring-stage');
+    const timeEl = document.getElementById('ring-time');
+    if (ring && item) ring.setAttribute('stroke-dashoffset', CIRCUMFERENCE - (CIRCUMFERENCE * item[1] / 100));
+    if (pctEl && item) pctEl.textContent = `${item[1]}%`;
+    if (stageEl && item) stageEl.textContent = detail ? `${item[0]} — ${detail}` : item[0];
+    if (timeEl) timeEl.textContent = `${((Date.now() - (state.started || Date.now())) / 1000).toFixed(1)}s`;
   } catch (e) {}
 }
 function golden_run_finish(status, detail) {
@@ -93,6 +96,16 @@ function golden_run_finish(status, detail) {
   state.detail = detail || '';
   state.updated = Date.now();
   golden_state_write(state);
+  if (status === 'failed' && detail) {
+    try {
+      const errBanner = document.getElementById('error-banner');
+      if (errBanner) { errBanner.textContent = detail; errBanner.hidden = false; }
+      const dot = document.getElementById('status-dot');
+      if (dot) { dot.style.background = 'var(--err)'; dot.style.animation = 'none'; }
+      const txt = document.getElementById('status-text');
+      if (txt) { txt.textContent = 'Failed'; txt.style.color = 'var(--err)'; }
+    } catch (e) {}
+  }
 }
 
 // Base URL for the rest of the src/ chain. Derived from where main.js itself
@@ -224,10 +237,20 @@ async function main() {
   mark_time('main: chain returned');
 
   if (!result.ok) {
+    const retryKey = 'golden-v3-auto-retry';
+    const retried = sessionStorage.getItem(retryKey);
+    if (!retried && result.verdict && /abort|no-client|no-observer/i.test(result.verdict)) {
+      logger.info('Auto-retry: reloading page...');
+      sessionStorage.setItem(retryKey, '1');
+      sessionStorage.removeItem(GOLDEN_RUN_KEY);
+      location.reload();
+      return;
+    }
     logger.error(`verdict: ${result.verdict}`);
     golden_run_finish('failed', result.verdict);
     return;
   }
+  try { sessionStorage.removeItem('golden-v3-auto-retry'); } catch (e) {}
 
   golden_stage('debug');
 
@@ -406,10 +429,13 @@ function show_handoff_guard(detail) {
       el.textContent = `HEN handoff already completed. ${detail}. Press the PS button.`;
       el.hidden = false;
     }
-    const label = document.getElementById('progress-stage');
-    if (label) label.textContent = 'HEN handoff complete — do not reload';
-    const bar = document.getElementById('progress-bar');
-    if (bar) bar.style.width = '100%';
+    const CIRCUMFERENCE = 327;
+    const ring = document.getElementById('ring-fill');
+    if (ring) ring.setAttribute('stroke-dashoffset', '0');
+    const pctEl = document.getElementById('ring-pct');
+    if (pctEl) pctEl.textContent = '100%';
+    const stageEl = document.getElementById('ring-stage');
+    if (stageEl) stageEl.textContent = 'HEN handoff complete';
   } catch (ignore) {}
 }
 //#endregion
