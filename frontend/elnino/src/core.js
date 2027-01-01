@@ -87,6 +87,7 @@ const SCREEN_STEPS = [
   ['p12esc2-proc', 'Kernel: process credentials'],
   ['p12esc-proc', 'Kernel: process credentials'],
   ['p12esc2-sdk-rw', 'Kernel: read/write established'],
+  ['p12fd-cpupin', 'Kernel: CPU affinity pinned'],
   // ── jitshm RWX code execution ──
   ['p12fd-jitshm533', 'jitshm: create'],
   ['p12fd-jitshm534', 'jitshm: RWX alias'],
@@ -167,37 +168,110 @@ function to_bigint(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
   throw new TypeError('value must be a safe integer or BigInt');
 }
+function to_hex(value) {
+  return '0x' + BigInt.asUintN(64, to_bigint(value)).toString(16).padStart(16, '0');
+}
+
+const toHex = to_hex;
 //#endregion
 
 //#region abi
 const O_RDONLY = 0;
+const O_WRONLY = 1;
+const O_RDWR = 2;
+const O_CREAT = 0x200;
+const O_TRUNC = 0x400;
+const O_APPEND = 0x8;
+const O_NONBLOCK = 0x4;
+
+const PROT_READ = 0x1;
+const PROT_WRITE = 0x2;
+const PROT_EXEC = 0x4;
+const PROT_NONE = 0x0;
+const PROT_RWX = PROT_READ | PROT_WRITE | PROT_EXEC;
+const MAP_SHARED = 0x1;
+const MAP_PRIVATE = 0x2;
+const MAP_FIXED = 0x10;
+const MAP_ANONYMOUS = 0x1000;
+
+const AF_UNIX = 1;
+const AF_INET = 2;
+const AF_INET6 = 28;
+const SOCK_STREAM = 1;
+const SOCK_DGRAM = 2;
+const SOL_SOCKET = 0xffff;
+const SO_REUSEADDR = 4;
+const SO_NOSIGPIPE = 0x800;
+
+const LIBKERNEL_HANDLE = 0x2001;
+
+const STDIN_FILENO = 0;
+const STDOUT_FILENO = 1;
+const STDERR_FILENO = 2;
+
 const SYSCALL = {
+  read: 0x3,
+  write: 0x4,
   open: 0x5,
   close: 0x6,
-  mmap: 0x1dd,
-  mprotect: 0x4a,
+  unlink: 0xa,
+  chmod: 0xf,
+  getpid: 0x14,
+  setuid: 0x17,
+  getuid: 0x18,
+  recvfrom: 0x1d,
+  accept: 0x1e,
+  getsockname: 0x20,
+  kill: 0x25,
+  pipe: 0x2a,
+  ioctl: 0x36,
   munmap: 0x49,
+  mprotect: 0x4a,
+  dup2: 0x5a,
+  fcntl: 0x5c,
+  select: 0x5d,
+  fsync: 0x5f,
   socket: 0x61,
   connect: 0x62,
   bind: 0x68,
   setsockopt: 0x69,
   listen: 0x6a,
-  accept: 0x1e,
-  read: 0x3,
-  write: 0x4,
+  getsockopt: 0x76,
+  netgetiflist: 0x7d,
+  rename: 0x80,
   sendto: 0x85,
-  recvfrom: 0x1d,
+  socketpair: 0x87,
+  mkdir: 0x88,
+  rmdir: 0x89,
+  stat: 0xbc,
+  fstat: 0xbd,
+  sysctl: 0xca,
   nanosleep: 0xf0,
+  getdents: 0x110,
   sched_yield: 0x14b,
+  sigaction: 0x1a0,
+  thr_exit: 0x1af,
+  thr_self: 0x1b0,
+  umtx_op: 0x1c6,
+  thr_new: 0x1c7,
+  rtprio_thread: 0x1d2,
+  mmap: 0x1dd,
+  lseek: 0x1de,
+  ftruncate: 0x1e0,
+  cpuset_getaffinity: 0x1e7,
+  cpuset_setaffinity: 0x1e8,
   jitshm_create: 0x215,
   jitshm_alias: 0x216,
+  is_in_sandbox: 0x249,
   dlsym: 0x24f,
   dynlib_load_prx: 0x252,
-  is_in_sandbox: 0x249,
+  dynlib_unload_prx: 0x253,
+  randomized_path: 0x25a,
 };
 //#endregion
 
 //#region version
+const VERSION_STRING = 'Galberik Userland 1.0';
 let FW_VERSION = '';
 
 const version = {
@@ -245,6 +319,9 @@ function call(address, ...args) {
   return native_call(address, args);
 }
 
+function read_null_terminated_string(address) {
+  return read_string(address);
+}
 //#endregion
 
 //#region Native boot helpers
@@ -280,8 +357,22 @@ const __perf_counters = {
   frStageMax: 0,
   waitCalls: 0,
   waitRequestedMs: 0,
+  waitActualMs: 0,
+  copywaitCalls: 0,
+  copywaitRequestedMs: 0,
+  copywaitActualMs: 0,
+  gpuwaitCalls: 0,
+  gpuwaitRequestedMs: 0,
+  gpuwaitActualMs: 0,
   spinCalls: 0,
   spinRequestedMs: 0,
+  spinActualMs: 0,
+  frYieldCalls: 0,
+  frYieldRequestedMs: 0,
+  frYieldActualMs: 0,
+  frDelayCalls: 0,
+  frDelayRequestedMs: 0,
+  frDelayActualMs: 0,
   probePosts: 0,
   probePres: 0,
   beaconEvents: 0,
@@ -289,12 +380,34 @@ const __perf_counters = {
 function perf_now() {
   return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 }
+function __perf_snap() {
+  const c = __perf_counters;
+  return {
+    wait: c.waitActualMs,
+    copywait: c.copywaitActualMs,
+    gpuwait: c.gpuwaitActualMs,
+    spin: c.spinActualMs,
+    fryield: c.frYieldActualMs,
+    frdelay: c.frDelayActualMs,
+  };
+}
+function __perf_delta(prev, cur) {
+  const d = {};
+  for (const k of Object.keys(cur)) d[k] = cur[k] - (prev ? prev[k] : 0);
+  return d;
+}
+function __perf_breakdown(m, prevSnap) {
+  const d = __perf_delta(prevSnap, m.snap || __perf_snap());
+  const waitSum = d.wait + d.copywait + d.gpuwait + d.spin + d.fryield + d.frdelay;
+  const work = Math.max(0, m.dt - waitSum);
+  return `waits(wait=${d.wait.toFixed(0)} copy=${d.copywait.toFixed(0)} gpu=${d.gpuwait.toFixed(0)} spin=${d.spin.toFixed(0)} frY=${d.fryield.toFixed(0)} frD=${d.frdelay.toFixed(0)}) work~${work.toFixed(0)}ms`;
+}
 function mark_time(label) {
   if (!__perf_enabled) return;
   try {
     const now = perf_now();
     const prev = __perf_marks.length ? __perf_marks[__perf_marks.length - 1].t : __perf_t0;
-    const m = { label: String(label), t: now, dt: now - prev, live: false };
+    const m = { label: String(label), t: now, dt: now - prev, live: false, snap: __perf_snap() };
     __perf_marks.push(m);
     // Live timing line once the heap-sensitive phase is over; earlier marks
     // stay buffered and are dumped together at settle.
@@ -311,13 +424,19 @@ function __dump_timing() {
     // Snapshot before logger.info emits its own beacon events.
     const counters_line =
       `[time] counters: frStage=${c.frStageLast}/${c.frStageMax} | ` +
-      `wait=${c.waitCalls} calls, ${c.waitRequestedMs.toFixed(0)} ms requested | ` +
-      `spin=${c.spinCalls} calls, ${c.spinRequestedMs.toFixed(0)} ms requested | ` +
+      `wait=${c.waitCalls} calls, req=${c.waitRequestedMs.toFixed(0)}ms, act=${c.waitActualMs.toFixed(0)}ms | ` +
+      `copywait=${c.copywaitCalls} calls, req=${c.copywaitRequestedMs.toFixed(0)}ms, act=${c.copywaitActualMs.toFixed(0)}ms | ` +
+      `gpuwait=${c.gpuwaitCalls} calls, req=${c.gpuwaitRequestedMs.toFixed(0)}ms, act=${c.gpuwaitActualMs.toFixed(0)}ms | ` +
+      `spin=${c.spinCalls} calls, req=${c.spinRequestedMs.toFixed(0)}ms, act=${c.spinActualMs.toFixed(0)}ms | ` +
+      `fryield=${c.frYieldCalls} calls, req=${c.frYieldRequestedMs.toFixed(0)}ms, act=${c.frYieldActualMs.toFixed(0)}ms | ` +
+      `frdelay=${c.frDelayCalls} calls, req=${c.frDelayRequestedMs.toFixed(0)}ms, act=${c.frDelayActualMs.toFixed(0)}ms | ` +
       `probePost=${c.probePosts}, probePre=${c.probePres}, beacon=${c.beaconEvents}`;
+    let prevSnap = null;
     for (let i = 0; i < __perf_marks.length; i++) {
       const m = __perf_marks[i];
-      if (m.live) continue;
-      logger.info(`[time] ${m.label}: +${m.dt.toFixed(0)} ms (total ${(m.t - __perf_t0).toFixed(0)} ms)`);
+      if (m.live) { prevSnap = m.snap; continue; }
+      logger.info(`[time] ${m.label}: +${m.dt.toFixed(0)} ms (total ${(m.t - __perf_t0).toFixed(0)} ms) | ${__perf_breakdown(m, prevSnap)}`);
+      prevSnap = m.snap;
     }
     logger.info(counters_line);
   } catch (ignore_dump) {}

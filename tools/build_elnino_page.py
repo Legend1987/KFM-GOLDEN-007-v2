@@ -33,7 +33,11 @@ REQUIRED_FILES = (
     "elfldr.elf",
     "src/main.js",
     "src/core.js",
-    "src/native/boot.fast.min.js",
+    "src/native/boot.fast.js",
+    "src/native/rop.js",
+    "src/native/call.js",
+    "src/native/arena.js",
+    "src/userland.js",
     "src/webkit/arw.js",
     "src/webkit/fontranges-entry.js",
     "src/firmware/supported.js",
@@ -41,9 +45,10 @@ REQUIRED_FILES = (
 )
 
 # Present in source for development/debugging but never staged into the
-# installer: the page loads boot.fast.min.js and the boot helpers are inlined.
+# installer.
 UNSTAGED_FILES = (
     "src/native/boot.original.js",
+    "src/native/boot.fast.min.js",
 )
 
 

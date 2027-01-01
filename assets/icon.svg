@@ -1,50 +1,96 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="crown-top" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#66e5ff"/>
-      <stop offset="100%" stop-color="#0095dd"/>
+    <radialGradient id="globe" cx="45%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#1a8aff"/>
+      <stop offset="40%" stop-color="#0066cc"/>
+      <stop offset="75%" stop-color="#003d80"/>
+      <stop offset="100%" stop-color="#001a40"/>
+    </radialGradient>
+    <radialGradient id="land" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00cc66"/>
+      <stop offset="100%" stop-color="#006633"/>
+    </radialGradient>
+    <linearGradient id="fire1" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#ff2200"/>
+      <stop offset="30%" stop-color="#ff6600"/>
+      <stop offset="60%" stop-color="#ffaa00"/>
+      <stop offset="100%" stop-color="#ffdd44" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="facet-left" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#00aaee"/>
-      <stop offset="100%" stop-color="#0060aa"/>
+    <linearGradient id="fire2" x1="50%" y1="100%" x2="50%" y2="0%">
+      <stop offset="0%" stop-color="#ff4400"/>
+      <stop offset="40%" stop-color="#ff8800"/>
+      <stop offset="100%" stop-color="#ffcc00" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="facet-center" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#00d4ff"/>
-      <stop offset="50%" stop-color="#0080ee"/>
-      <stop offset="100%" stop-color="#003d80"/>
+    <linearGradient id="fire3" x1="50%" y1="100%" x2="30%" y2="0%">
+      <stop offset="0%" stop-color="#ff1100"/>
+      <stop offset="50%" stop-color="#ff5500"/>
+      <stop offset="100%" stop-color="#ff9900" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="facet-right" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0070cc"/>
-      <stop offset="100%" stop-color="#002855"/>
-    </linearGradient>
-    <linearGradient id="highlight" x1="30%" y1="0%" x2="70%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="60%" stop-color="#ff6600" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#ff4400" stop-opacity="0.15"/>
+    </radialGradient>
+    <clipPath id="globe-clip">
+      <circle cx="256" cy="272" r="140"/>
+    </clipPath>
   </defs>
-  <!-- Crown (top trapezoid) -->
-  <polygon points="256,48 80,176 432,176" fill="url(#crown-top)"/>
-  <!-- Crown left wing -->
-  <polygon points="256,48 80,176 48,176" fill="#007acc"/>
-  <!-- Crown right wing -->
-  <polygon points="256,48 432,176 464,176" fill="#005599"/>
-  <!-- Girdle line -->
-  <line x1="48" y1="176" x2="464" y2="176" stroke="#33bbff" stroke-width="2" opacity="0.5"/>
-  <!-- Pavilion center -->
-  <polygon points="80,176 432,176 256,464" fill="url(#facet-center)"/>
-  <!-- Pavilion left facet -->
-  <polygon points="48,176 80,176 256,464" fill="url(#facet-left)"/>
-  <!-- Pavilion right facet -->
-  <polygon points="432,176 464,176 256,464" fill="url(#facet-right)"/>
-  <!-- Inner facet lines -->
-  <line x1="256" y1="48" x2="192" y2="176" stroke="#ffffff" stroke-width="1" opacity="0.12"/>
-  <line x1="256" y1="48" x2="320" y2="176" stroke="#ffffff" stroke-width="1" opacity="0.08"/>
-  <line x1="192" y1="176" x2="256" y2="464" stroke="#ffffff" stroke-width="0.8" opacity="0.1"/>
-  <line x1="320" y1="176" x2="256" y2="464" stroke="#ffffff" stroke-width="0.8" opacity="0.08"/>
-  <!-- Top highlight -->
-  <polygon points="256,48 192,176 320,176" fill="url(#highlight)"/>
-  <!-- Sparkle -->
-  <circle cx="230" cy="130" r="5" fill="#ffffff" opacity="0.6"/>
-  <circle cx="210" cy="110" r="2.5" fill="#ffffff" opacity="0.35"/>
-  <circle cx="260" cy="148" r="3" fill="#ffffff" opacity="0.25"/>
+
+  <!-- Outer fire glow -->
+  <circle cx="256" cy="272" r="200" fill="url(#glow)"/>
+
+  <!-- Flames behind globe (left) -->
+  <path d="M160,280 Q130,200 150,120 Q170,170 180,140 Q175,200 190,220 Q170,250 160,280Z" fill="url(#fire3)" opacity="0.7"/>
+  <!-- Flames behind globe (right) -->
+  <path d="M352,280 Q382,200 362,110 Q342,165 330,130 Q340,195 322,225 Q342,255 352,280Z" fill="url(#fire3)" opacity="0.7"/>
+  <!-- Flames behind globe (center-left) -->
+  <path d="M210,290 Q190,220 200,140 Q215,190 225,155 Q218,210 230,240 Q215,265 210,290Z" fill="url(#fire2)" opacity="0.6"/>
+  <!-- Flames behind globe (center-right) -->
+  <path d="M302,290 Q320,210 308,130 Q295,185 285,148 Q292,208 280,242 Q295,268 302,290Z" fill="url(#fire2)" opacity="0.6"/>
+
+  <!-- Globe sphere -->
+  <circle cx="256" cy="272" r="140" fill="url(#globe)"/>
+
+  <!-- Continents (simplified) clipped to globe -->
+  <g clip-path="url(#globe-clip)">
+    <!-- Americas-like shapes -->
+    <path d="M200,190 Q210,180 220,185 Q225,200 218,220 Q210,240 215,260 Q220,275 210,290 Q200,280 195,260 Q190,240 195,220 Q198,205 200,190Z" fill="#228855" opacity="0.7"/>
+    <!-- Europe/Africa-like shapes -->
+    <path d="M270,195 Q280,190 290,200 Q295,215 288,235 Q282,255 285,275 Q290,295 280,310 Q270,300 268,280 Q265,260 268,240 Q272,220 270,195Z" fill="#228855" opacity="0.7"/>
+    <!-- Small island -->
+    <ellipse cx="315" cy="240" rx="12" ry="8" fill="#228855" opacity="0.6"/>
+    <!-- Northern landmass -->
+    <path d="M230,175 Q245,168 265,172 Q280,178 285,185 Q275,188 260,185 Q245,182 230,175Z" fill="#228855" opacity="0.6"/>
+  </g>
+
+  <!-- Globe grid lines -->
+  <g clip-path="url(#globe-clip)" fill="none" stroke="#4499dd" stroke-width="0.6" opacity="0.25">
+    <ellipse cx="256" cy="272" rx="140" ry="45"/>
+    <ellipse cx="256" cy="272" rx="140" ry="90"/>
+    <ellipse cx="256" cy="272" rx="50" ry="140"/>
+    <ellipse cx="256" cy="272" rx="100" ry="140"/>
+    <line x1="116" y1="272" x2="396" y2="272"/>
+  </g>
+
+  <!-- Globe highlight/shine -->
+  <ellipse cx="220" cy="220" rx="50" ry="35" fill="#ffffff" opacity="0.08"/>
+
+  <!-- Flames in front (bottom) -->
+  <path d="M180,380 Q170,330 185,290 Q200,340 210,310 Q205,350 220,370 Q200,380 180,380Z" fill="url(#fire1)" opacity="0.8"/>
+  <path d="M332,380 Q342,330 327,290 Q312,340 302,310 Q307,350 292,370 Q312,380 332,380Z" fill="url(#fire1)" opacity="0.8"/>
+  <!-- Center bottom flame -->
+  <path d="M236,400 Q230,360 240,320 Q250,355 256,335 Q262,355 272,320 Q282,360 276,400 Q256,410 236,400Z" fill="url(#fire1)" opacity="0.9"/>
+
+  <!-- Top flames -->
+  <path d="M230,150 Q240,100 256,60 Q265,95 272,80 Q268,115 280,140 Q260,148 230,150Z" fill="url(#fire2)" opacity="0.85"/>
+  <path d="M195,175 Q200,130 215,90 Q222,125 228,108 Q225,145 235,160 Q215,168 195,175Z" fill="url(#fire2)" opacity="0.6"/>
+  <path d="M317,175 Q312,130 297,90 Q290,125 284,108 Q287,145 277,160 Q297,168 317,175Z" fill="url(#fire2)" opacity="0.6"/>
+
+  <!-- Ember particles -->
+  <circle cx="175" cy="160" r="3" fill="#ffaa00" opacity="0.7"/>
+  <circle cx="340" cy="145" r="2.5" fill="#ff8800" opacity="0.6"/>
+  <circle cx="256" cy="55" r="3.5" fill="#ffcc44" opacity="0.5"/>
+  <circle cx="200" cy="100" r="2" fill="#ff6600" opacity="0.5"/>
+  <circle cx="310" cy="95" r="2" fill="#ffaa00" opacity="0.4"/>
+  <circle cx="150" cy="200" r="1.5" fill="#ff8800" opacity="0.4"/>
+  <circle cx="365" cy="190" r="2" fill="#ff6600" opacity="0.5"/>
 </svg>

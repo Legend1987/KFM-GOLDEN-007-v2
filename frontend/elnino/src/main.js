@@ -197,7 +197,7 @@ async function main() {
     `src/firmware/calibration/${FW_VERSION}.js`,
     'src/firmware/impl.js',
     'src/webkit/arw.js',
-    'src/native/boot.fast.min.js',
+    'src/native/boot.fast.js',
     'src/webkit/fontranges-entry.js',
   ];
   await Promise.all(
@@ -216,8 +216,10 @@ async function main() {
   if (!GEOMETRY.calibrated) {
     logger.info(`geometry: placeholder values for ${FW_VERSION}`);
   }
-  // Native helper modules (rop.js, call.js, arena.js, userland.js) are no
-  // longer loaded; the handful of boot-path helpers live in src/core.js.
+  await load_script('src/native/rop.js');
+  await load_script('src/native/call.js');
+  await load_script('src/native/arena.js');
+  await load_script('src/userland.js');
   mark_time('main: scripts loaded');
 
   const result = await fontranges_main();
