@@ -239,6 +239,8 @@ async function main() {
   }
   try { sessionStorage.removeItem('golden-v3-auto-retry'); } catch (e) {}
 
+  show_success();
+  logger.info(`pid = ${result.verdict}`);
   golden_stage('debug');
 
   // Chain is done and elfldr is up on 127.0.0.1:9021. Hand it the autoloader
@@ -337,10 +339,12 @@ async function main() {
     };
     const go = () => {
       try {
-        handoff_frame(dest);
-        setTimeout(() => {
-          try { window.close(); } catch (ignore) {}
-        }, 1500);
+        const topNavigation = params.get('topnav') === '1';
+        if (topNavigation) {
+          window.location.href = dest;
+        } else {
+          handoff_frame(dest);
+        }
       } catch (e) {
         logger.error(`handoff error: ${(e && e.message) || e}`);
       }
@@ -361,8 +365,9 @@ async function main() {
     setTimeout(() => {
       golden_stage('kstuff', 'autoloader sequence started');
       golden_stage('bootstrapper', 'awaiting AniketosHEN result');
-      go();
+      golden_stage('verify');
       golden_run_finish('handoff', 'Payloads launched; HEN confirmation is external');
+      go();
     }, delay);
   } catch (e) {
     logger.error(`autoload: ${(e && e.message) || e}`);
