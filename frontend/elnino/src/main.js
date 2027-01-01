@@ -426,6 +426,7 @@ async function main() {
       if (go()) {
         diamond_handoff_write('Payload handoff already sent');
         golden_run_finish('handoff_dispatched', 'Payload handoff already sent');
+        setTimeout(function() { try { window.close(); } catch(e) {} }, 2000);
       } else {
         golden_run_finish('failed', 'Payload handoff could not be dispatched');
       }
@@ -438,6 +439,7 @@ async function main() {
       if (go()) {
         diamond_handoff_write('Payload handoff already sent');
         golden_run_finish('handoff_dispatched', 'Payload handoff already sent');
+        setTimeout(function() { try { window.close(); } catch(e) {} }, 2000);
       } else {
         golden_run_finish('failed', 'Payload handoff could not be dispatched');
       }
