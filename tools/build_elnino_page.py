@@ -33,10 +33,7 @@ REQUIRED_FILES = (
     "elfldr.elf",
     "src/main.js",
     "src/core.js",
-    "src/native/boot.fast.js",
-    "src/native/rop.js",
-    "src/native/call.js",
-    "src/native/arena.js",
+    "src/native/boot.fast.min.js",
     "src/userland.js",
     "src/webkit/arw.js",
     "src/webkit/fontranges-entry.js",
@@ -48,7 +45,10 @@ REQUIRED_FILES = (
 # installer.
 UNSTAGED_FILES = (
     "src/native/boot.original.js",
-    "src/native/boot.fast.min.js",
+    "src/native/boot.fast.js",
+    "src/native/rop.js",
+    "src/native/call.js",
+    "src/native/arena.js",
 )
 
 

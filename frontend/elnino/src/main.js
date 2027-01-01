@@ -197,7 +197,7 @@ async function main() {
     `src/firmware/calibration/${FW_VERSION}.js`,
     'src/firmware/impl.js',
     'src/webkit/arw.js',
-    'src/native/boot.fast.js',
+    'src/native/boot.fast.min.js',
     'src/webkit/fontranges-entry.js',
   ];
   await Promise.all(
@@ -216,9 +216,6 @@ async function main() {
   if (!GEOMETRY.calibrated) {
     logger.info(`geometry: placeholder values for ${FW_VERSION}`);
   }
-  await load_script('src/native/rop.js');
-  await load_script('src/native/call.js');
-  await load_script('src/native/arena.js');
   await load_script('src/userland.js');
   mark_time('main: scripts loaded');
 

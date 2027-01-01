@@ -324,6 +324,20 @@ function read_null_terminated_string(address) {
 }
 //#endregion
 
+//#region Native boot helpers
+const HEAP_OFFSET = 0x10000;
+let heap_top = HEAP_OFFSET;
+const SIZE_ADJUST = ['110%', '111%'];
+let adjust_toggle = 0;
+function next_size_adjust() {
+  adjust_toggle ^= 1;
+  return SIZE_ADJUST[adjust_toggle];
+}
+function seed_result(offset) {
+  stage_view.setUint32(offset, 0xdeadbeef, true);
+  stage_view.setUint32(offset + 4, 0xdeadbeef, true);
+}
+//#endregion
 
 //#region Timing
 // Phase timers: ON by default (no URL parameter needed), so every run prints the
