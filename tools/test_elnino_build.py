@@ -267,6 +267,7 @@ def check_karken_profile():
         "payloads/karken/bootstrapper-14.00.elf",
         'HEADER = os.path.join(ROOT, "include", "embedded_karken.h")',
         'SOURCE_C = os.path.join(ROOT, "include", "embedded_karken.c")',
+        "lzma",
     ):
         require(expected in generator, "KARKEN generator is missing " + expected)
 
@@ -275,7 +276,7 @@ def check_karken_profile():
         "/data/golden/karken",
         "/data/ps5_autoloader",
         "kstuff-14.00.elf",
-        "bootstrapper-14.00.elf",
+        "bootstrapper-14.00.elf.lzma",
         "!1000",
         "write_karken_profile",
         "manifest.json",

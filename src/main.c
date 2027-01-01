@@ -108,32 +108,54 @@ static int write_text_file(const char *path, const char *text) {
     return 0;
 }
 
+static int write_raw_file(const char *path, const unsigned char *data,
+                          unsigned int size) {
+    char temporary[512];
+    int path_len = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (path_len <= 0 || (size_t)path_len >= sizeof(temporary)) return -1;
+    int fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) return -1;
+    size_t offset = 0;
+    while (offset < size) {
+        ssize_t written = write(fd, data + offset, size - offset);
+        if (written <= 0) { close(fd); unlink(temporary); return -1; }
+        offset += (size_t)written;
+    }
+    if (close(fd) != 0 || rename(temporary, path) != 0) {
+        unlink(temporary);
+        return -1;
+    }
+    return 0;
+}
+
 static int write_karken_profile(void) {
     static const char karken_dir[] = "/data/golden/karken";
     static const char config_dir[] = "/data/ps5_autoloader";
     static const char config_path[] = "/data/ps5_autoloader/autoload.txt";
     static const char config[] =
-        "# GOLDEN v2 KARKEN profile\n"
+        "# GOLDEN v2 KARKEN profile — LZMA compressed bootstrapper\n"
         "/data/golden/karken/kstuff-14.00.elf\n"
         "!1000\n"
-        "/data/golden/karken/bootstrapper-14.00.elf\n";
+        "/data/golden/karken/bootstrapper-14.00.elf.lzma\n";
     static const char manifest[] =
-        "{\"profile\":\"KARKEN-14.00\",\"kstuff\":\"ready\",\"bootstrapper\":\"ready\",\"state\":\"installed\"}\n";
+        "{\"profile\":\"KARKEN-14.00\",\"kstuff\":\"ready\",\"bootstrapper\":\"lzma\",\"state\":\"installed\"}\n";
 
     if (mkdir(karken_dir, 0755) != 0 && errno != EEXIST) return -1;
     if (mkdir(config_dir, 0755) != 0 && errno != EEXIST) return -1;
+    /* kstuff: decompress from DEFLATE and write raw (small, 2 MB) */
     if (write_blob_file("/data/golden/karken/kstuff-14.00.elf",
                         karken_kstuff_data, karken_kstuff_size,
                         karken_kstuff_orig_size, karken_kstuff_compressed) != 0)
         return -1;
-    if (write_blob_file("/data/golden/karken/bootstrapper-14.00.elf",
-                        karken_bootstrapper_data, karken_bootstrapper_size,
-                        karken_bootstrapper_orig_size,
-                        karken_bootstrapper_compressed) != 0)
+    /* bootstrapper: write as LZMA blob (~7.7 MB instead of 43 MB raw) */
+    if (write_raw_file("/data/golden/karken/bootstrapper-14.00.elf.lzma",
+                       karken_bootstrapper_lzma_data,
+                       karken_bootstrapper_lzma_size) != 0)
         return -1;
     if (write_text_file(config_path, config) != 0) return -1;
     if (write_text_file("/data/golden/karken/manifest.json", manifest) != 0) return -1;
-    installer_log("[KARKEN] Installed profile: kstuff -> 3000ms -> bootstrapper\n");
+    installer_log("[KARKEN] Installed profile: kstuff -> 1000ms -> bootstrapper (LZMA %u bytes)\n",
+                  karken_bootstrapper_lzma_size);
     return 0;
 }
 
