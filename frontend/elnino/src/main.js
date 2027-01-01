@@ -224,10 +224,20 @@ async function main() {
   mark_time('main: chain returned');
 
   if (!result.ok) {
+    const retryKey = 'golden-v3-auto-retry';
+    const retried = sessionStorage.getItem(retryKey);
+    if (!retried && result.verdict && /abort|no-client|no-observer/i.test(result.verdict)) {
+      logger.info('Auto-retry: reloading page...');
+      sessionStorage.setItem(retryKey, '1');
+      sessionStorage.removeItem(GOLDEN_RUN_KEY);
+      location.reload();
+      return;
+    }
     logger.error(`verdict: ${result.verdict}`);
     golden_run_finish('failed', result.verdict);
     return;
   }
+  try { sessionStorage.removeItem('golden-v3-auto-retry'); } catch (e) {}
 
   golden_stage('debug');
 

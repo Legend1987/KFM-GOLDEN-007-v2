@@ -1,15 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <radialGradient id="bg" cx="50%" cy="38%" r="72%"><stop offset="0" stop-color="#182c4a"/><stop offset="1" stop-color="#050b16"/></radialGradient>
-    <linearGradient id="diamond" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe77a"/><stop offset=".45" stop-color="#ffd000"/><stop offset="1" stop-color="#ff8a00"/></linearGradient>
-    <linearGradient id="edge" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#27d8ff"/><stop offset="1" stop-color="#3d6cff"/></linearGradient>
+    <radialGradient id="bg" cx="50%" cy="40%" r="70%">
+      <stop offset="0" stop-color="#0a1628"/>
+      <stop offset="1" stop-color="#040810"/>
+    </radialGradient>
+    <linearGradient id="hat" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#4da6ff"/>
+      <stop offset="0.4" stop-color="#2979ff"/>
+      <stop offset="1" stop-color="#1a47b0"/>
+    </linearGradient>
+    <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd54f"/>
+      <stop offset="0.5" stop-color="#ffecb3"/>
+      <stop offset="1" stop-color="#ffd54f"/>
+    </linearGradient>
+    <radialGradient id="star" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#ffe082"/>
+      <stop offset="1" stop-color="#ffc107" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
   <rect width="1024" height="1024" rx="180" fill="url(#bg)"/>
-  <path d="M512 90 860 390 512 934 164 390Z" fill="none" stroke="url(#edge)" stroke-width="24" opacity=".9"/>
-  <path d="M512 145 795 390 512 825 229 390Z" fill="url(#diamond)" stroke="#fff2a8" stroke-width="10"/>
-  <path d="M229 390h566L512 825Z" fill="#ffad00" opacity=".55"/>
-  <path d="m512 145 0 680M229 390l566 0M229 390l283 435 283-435" fill="none" stroke="#fff5bf" stroke-width="9" opacity=".85"/>
-  <text x="512" y="485" text-anchor="middle" fill="#101b31" font-family="Arial,sans-serif" font-size="132" font-weight="800" letter-spacing="8">D</text>
-  <circle cx="512" cy="512" r="438" fill="none" stroke="#48dbfb" stroke-width="5" opacity=".32"/>
+  <!-- Wizard hat dome -->
+  <path d="M512 100 C512 100 380 340 310 520 C280 595 270 640 270 670 C270 700 290 730 340 745 L684 745 C734 730 754 700 754 670 C754 640 744 595 714 520 C644 340 512 100 512 100Z" fill="url(#hat)" stroke="#64b5f6" stroke-width="6"/>
+  <!-- Hat highlight -->
+  <path d="M512 130 C490 200 420 380 370 530 C350 580 340 620 335 650 L400 650 C410 600 430 540 470 440 C510 340 512 130 512 130Z" fill="#5eb8ff" opacity="0.3"/>
+  <!-- Gold band -->
+  <rect x="265" y="730" width="494" height="45" rx="10" fill="url(#band)"/>
+  <rect x="265" y="735" width="494" height="6" rx="3" fill="#fff8e1" opacity="0.6"/>
+  <!-- Brim -->
+  <ellipse cx="512" cy="775" rx="320" ry="50" fill="url(#hat)" stroke="#64b5f6" stroke-width="5"/>
+  <ellipse cx="512" cy="770" rx="310" ry="40" fill="#1a5bb5" opacity="0.5"/>
+  <!-- Star on hat -->
+  <g filter="url(#glow)" transform="translate(512,380)">
+    <polygon points="0,-45 12,-15 45,-15 18,8 28,40 0,20 -28,40 -18,8 -45,-15 -12,-15" fill="url(#star)"/>
+  </g>
+  <!-- Small stars -->
+  <circle cx="430" cy="280" r="5" fill="#e3f2fd" opacity="0.7"/>
+  <circle cx="580" cy="250" r="4" fill="#bbdefb" opacity="0.6"/>
+  <circle cx="460" cy="500" r="4" fill="#e3f2fd" opacity="0.5"/>
+  <circle cx="560" cy="450" r="3" fill="#bbdefb" opacity="0.6"/>
+  <!-- Ambient glow -->
+  <circle cx="512" cy="500" r="380" fill="none" stroke="#42a5f5" stroke-width="3" opacity="0.15"/>
 </svg>
