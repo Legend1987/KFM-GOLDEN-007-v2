@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [v0.1] - 2027-01-01 — DIAMOND 0.1
+
+* Blue wizard hat icon
+* App name: DIAMOND
+* Auto-retry on CLIENT ABORTED (no-client/no-observer) — one silent reload
+
 ## [v2.0.0] - 2026-12-30 — NOVA v1.0
 
 ### Architecture — Reviewed against HEN-Launcher, MaxHEN, AIO-Studio, BluPoint, Kraken
